@@ -4,13 +4,13 @@ go 1.26.10
 
 require (
 	github.com/domainry/domainry-audit v0.1.52
-	github.com/domainry/domainry-connector-sdk v0.1.27
+	github.com/domainry/domainry-connector-sdk v0.1.28
 	github.com/domainry/domainry-connectors v0.1.37
-	github.com/domainry/domainry-foundation v0.2.39
-	github.com/domainry/domainry-identity v0.2.107
-	github.com/domainry/domainry-identity-sdk v0.1.50
+	github.com/domainry/domainry-foundation v0.2.40
+	github.com/domainry/domainry-identity v0.2.108
+	github.com/domainry/domainry-identity-sdk v0.1.52
 	github.com/domainry/domainry-integration v0.1.74
-	github.com/domainry/domainry-integration-sdk v0.1.32
+	github.com/domainry/domainry-integration-sdk v0.1.33
 	github.com/domainry/domainry-knowledge v0.1.126
 	github.com/domainry/domainry-lifecycle v0.1.50
 	github.com/domainry/domainry-metadata v0.1.45
@@ -58,7 +58,7 @@ require (
 	github.com/domainry/domainry-knowledge-sdk v0.1.49 // indirect
 	github.com/domainry/domainry-lifecycle-sdk v0.1.36 // indirect
 	github.com/domainry/domainry-metadata-sdk v0.1.22 // indirect
-	github.com/domainry/domainry-monitoring-sdk v0.2.9 // indirect
+	github.com/domainry/domainry-monitoring-sdk v0.2.10 // indirect
 	github.com/domainry/domainry-orm v0.1.36 // indirect
 	github.com/domainry/domainry-report-sdk v0.1.33 // indirect
 	github.com/domainry/domainry-scheduler-sdk v0.1.31 // indirect
