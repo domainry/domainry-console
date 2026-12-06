@@ -748,6 +748,72 @@ export type SchedulerState = {
   dead_letters: SchedulerDeadLetter[]
 }
 
+export type SchedulerPlanSchedule = {
+  type: "cron" | "interval"
+  expression?: string
+  timezone?: string
+  interval_seconds?: number
+}
+
+export type SchedulerPlanPolicy = {
+  overlap?: string
+  misfire?: "skip" | "catch_up_one" | "catch_up_bounded"
+  misfire_grace?: number
+  max_catchup_windows?: number
+  timeout?: number
+  max_attempts?: number
+  retry_initial?: number
+  retry_max?: number
+}
+
+export type SchedulerPlanTrigger = {
+  type: "once" | "recurring"
+  at?: string
+  schedule?: SchedulerPlanSchedule
+  policy: SchedulerPlanPolicy
+}
+
+export type SchedulerPlanTarget = {
+  type: "runtime_operation" | "http"
+  owner: string
+  operation: string
+  object_key?: string
+  run_as_role?: string
+  connection_key?: string
+  dispatch_mode?: string
+}
+
+export type SchedulerPlan = {
+  id: number
+  plan_id: string
+  name: string
+  owner: { tenant_id?: string; user_id?: string; product_key: string }
+  timezone: string
+  trigger: SchedulerPlanTrigger
+  input: Record<string, unknown>
+  allowed_actions: string[]
+  target: SchedulerPlanTarget
+  conversation_ref?: { conversation_id?: string; run_id?: string }
+  status: "enabled" | "disabled" | "paused"
+  revision: number
+  created_at: string
+  updated_at: string
+}
+
+export type SchedulerPlanWrite = {
+  owner: { product_key: string }
+  name: string
+  timezone: string
+  trigger: SchedulerPlanTrigger
+  input: Record<string, unknown>
+  allowed_actions: string[]
+  target: SchedulerPlanTarget
+  conversation_ref?: { conversation_id?: string; run_id?: string }
+}
+
+export type SchedulerPlanReceipt = { plan: SchedulerPlan; replay: boolean }
+export type SchedulerPlanPage = { items: SchedulerPlan[]; next_cursor?: number }
+
 export async function projectResponse<T>(path: string, init: RequestInit = {}): Promise<{ data: T; headers: Headers }> {
   if (!path.startsWith("/")) throw new Error(`Project path must start with '/': ${path}`)
   const headers = new Headers(init.headers)
@@ -1612,6 +1678,32 @@ export const projectClient = {
   scheduler: {
     definitions: () => projectRequest<{ items: SchedulerDefinition[]; count: number }>("/api/scheduler/definitions"),
     state: () => projectRequest<SchedulerState>("/api/scheduler/state"),
+    plans: (productKey = "domainry_console") => projectRequest<SchedulerPlanPage>(`/api/scheduler/plans?${new URLSearchParams({ product_key: productKey, limit: "100" }).toString()}`),
+    createPlan: (input: SchedulerPlanWrite & { client_id: string; status?: SchedulerPlan["status"] }, reason: string) => projectRequest<SchedulerPlanReceipt>("/api/scheduler/plans", {
+      method: "POST",
+      headers: schedulerCommandHeaders(reason),
+      body: JSON.stringify(input),
+    }),
+    updatePlan: (planID: string, input: SchedulerPlanWrite & { expected_revision: number }, reason: string) => projectRequest<SchedulerPlanReceipt>(`/api/scheduler/plans/${encodeURIComponent(planID)}`, {
+      method: "PUT",
+      headers: schedulerCommandHeaders(reason),
+      body: JSON.stringify(input),
+    }),
+    pausePlan: (planID: string, productKey: string, expectedRevision: number, reason: string) => projectRequest<SchedulerPlanReceipt>(`/api/scheduler/plans/${encodeURIComponent(planID)}/pause`, {
+      method: "POST",
+      headers: schedulerCommandHeaders(reason),
+      body: JSON.stringify({ owner: { product_key: productKey }, expected_revision: expectedRevision }),
+    }),
+    resumePlan: (planID: string, productKey: string, expectedRevision: number, reason: string) => projectRequest<SchedulerPlanReceipt>(`/api/scheduler/plans/${encodeURIComponent(planID)}/resume`, {
+      method: "POST",
+      headers: schedulerCommandHeaders(reason),
+      body: JSON.stringify({ owner: { product_key: productKey }, expected_revision: expectedRevision }),
+    }),
+    deletePlan: (planID: string, productKey: string, expectedRevision: number, reason: string) => projectRequest<{ plan_id: string; revision: number; deleted: boolean; replay?: boolean }>(`/api/scheduler/plans/${encodeURIComponent(planID)}`, {
+      method: "DELETE",
+      headers: schedulerCommandHeaders(reason, true),
+      body: JSON.stringify({ owner: { product_key: productKey }, expected_revision: expectedRevision }),
+    }),
     simulate: (key: string) => projectRequest<SourceRecord>(`/api/scheduler/definitions/${encodeURIComponent(key)}/simulate`, { method: "POST" }),
     run: (key: string, reason: string) => projectRequest<SchedulerRun>(`/api/scheduler/definitions/${encodeURIComponent(key)}/run`, {
       method: "POST",

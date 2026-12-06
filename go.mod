@@ -19,7 +19,7 @@ require (
 	github.com/domainry/domainry-notification-sdk v0.1.29
 	github.com/domainry/domainry-report v0.1.52
 	github.com/domainry/domainry-runtime v0.1.370
-	github.com/domainry/domainry-scheduler v0.1.58
+	github.com/domainry/domainry-scheduler v0.1.59
 )
 
 require (
@@ -61,7 +61,7 @@ require (
 	github.com/domainry/domainry-monitoring-sdk v0.2.10 // indirect
 	github.com/domainry/domainry-orm v0.1.36 // indirect
 	github.com/domainry/domainry-report-sdk v0.1.33 // indirect
-	github.com/domainry/domainry-scheduler-sdk v0.1.31 // indirect
+	github.com/domainry/domainry-scheduler-sdk v0.1.33 // indirect
 	github.com/domainry/domainry-tools-sdk v0.1.32 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/go-asn1-ber/asn1-ber v1.5.8 // indirect
