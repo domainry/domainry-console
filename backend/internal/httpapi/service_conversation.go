@@ -27,22 +27,21 @@ type serviceConversationSource struct {
 	roleKey          string
 	accessActionKey  string
 	sessionActionKey string
-	policyKey        string
 }
 
 var serviceConversationSources = []serviceConversationSource{
 	{
-		key: "agent", roleKey: "service_agent", policyKey: "console.code_messages.agent",
+		key: "agent", roleKey: "service_agent",
 		accessActionKey: "console.code_messages.agent", sessionActionKey: "console.code_message_sessions.agent",
 		accessRoute: "/console-code-messages/v1/agent/workspaces/{workspaceID}/access", sessionRoute: "/console-code-messages/v1/agent/workspaces/{workspaceID}/sessions/{sessionID}",
 	},
 	{
-		key: "automation", roleKey: "service_automation", policyKey: "console.code_messages.automation",
+		key: "automation", roleKey: "service_automation",
 		accessActionKey: "console.code_messages.automation", sessionActionKey: "console.code_message_sessions.automation",
 		accessRoute: "/console-code-messages/v1/automation/workspaces/{workspaceID}/access", sessionRoute: "/console-code-messages/v1/automation/workspaces/{workspaceID}/sessions/{sessionID}",
 	},
 	{
-		key: "integration", roleKey: "service_integration", policyKey: "console.code_messages.integration",
+		key: "integration", roleKey: "service_integration",
 		accessActionKey: "console.code_messages.integration", sessionActionKey: "console.code_message_sessions.integration",
 		accessRoute: "/console-code-messages/v1/integration/workspaces/{workspaceID}/access", sessionRoute: "/console-code-messages/v1/integration/workspaces/{workspaceID}/sessions/{sessionID}",
 	},
@@ -54,28 +53,37 @@ func ServiceConversationActions() []actioncontract.ActionDefinition {
 		actions = append(actions, actioncontract.ActionDefinition{
 			Key: source.accessActionKey, Owner: "module:console-code-messages", SourceKind: "module_http",
 			CapabilityKey: "console.code_messages", CapabilityLabel: "编码消息转交", OperationKey: source.key, OperationLabel: "签发" + source.key + "消息上下文", Label: "签发可信编码消息上下文",
-			Exposures: []actioncontract.Exposure{actioncontract.ExposurePublic},
-			Authorization: actioncontract.Authorization{
-				Strategy: actioncontract.AuthorizationSigned, PolicyKey: source.policyKey, Audiences: []string{"domainry-console"},
-				SignedPermissions: []string{"code_message_binding.read"},
-			},
+			Exposures:     []actioncontract.Exposure{actioncontract.ExposurePublic},
+			Authorization: actioncontract.Authorization{Strategy: actioncontract.AuthorizationAuthenticated},
+			Permission: serviceConversationPermission(
+				source.accessActionKey, "console.code_messages", source.key, "签发可信编码消息上下文",
+			),
 			HTTP:        &actioncontract.HTTPBinding{Method: http.MethodGet, RouteTemplate: source.accessRoute},
 			EffectClass: actioncontract.EffectRead, RiskLevel: actioncontract.RiskMedium, IdempotencyDecision: "not_applicable",
 			AuditClass: "conversation_admission", AuditEvent: source.accessActionKey, LifecycleStatus: actioncontract.LifecycleActive,
 		}, actioncontract.ActionDefinition{
 			Key: source.sessionActionKey, Owner: "module:console-code-messages", SourceKind: "module_http",
-			CapabilityKey: "console.code_messages", CapabilityLabel: "编码消息转交", OperationKey: source.key + "_session", OperationLabel: "查看" + source.key + "编码会话状态", Label: "查看已绑定 Workspace 的编码会话状态",
-			Exposures: []actioncontract.Exposure{actioncontract.ExposurePublic},
-			Authorization: actioncontract.Authorization{
-				Strategy: actioncontract.AuthorizationSigned, PolicyKey: source.policyKey, Audiences: []string{"domainry-console"},
-				SignedPermissions: []string{"code_message_binding.read"},
-			},
+			CapabilityKey: "console.code_messages", CapabilityLabel: "编码消息转交", OperationKey: source.key, OperationLabel: "查看" + source.key + "编码会话状态", Label: "查看已绑定 Workspace 的编码会话状态",
+			Exposures:     []actioncontract.Exposure{actioncontract.ExposurePublic},
+			Authorization: actioncontract.Authorization{Strategy: actioncontract.AuthorizationAuthenticated},
+			Permission: serviceConversationPermission(
+				source.sessionActionKey, "console.code_message_sessions", source.key, "查看已绑定 Workspace 的编码会话状态",
+			),
 			HTTP:        &actioncontract.HTTPBinding{Method: http.MethodGet, RouteTemplate: source.sessionRoute},
 			EffectClass: actioncontract.EffectRead, RiskLevel: actioncontract.RiskLow, IdempotencyDecision: "not_applicable",
 			AuditClass: "conversation_status", AuditEvent: source.sessionActionKey, LifecycleStatus: actioncontract.LifecycleActive,
 		})
 	}
 	return actions
+}
+
+func serviceConversationPermission(key, resource, operation, label string) *actioncontract.PermissionDefinition {
+	return &actioncontract.PermissionDefinition{
+		Key: key, Owner: "module:console-code-messages", ModuleKey: "code", GroupKey: "code_messages",
+		ResourceKey: resource, OperationKey: operation, Label: label, Category: "编码环境",
+		GrantMode: actioncontract.PermissionGrantDirect, ScopeKind: actioncontract.PermissionScopeNone,
+		DefaultLocale: "zh-CN", LifecycleStatus: actioncontract.LifecycleActive,
+	}
 }
 
 type serviceConversationAdapter struct {

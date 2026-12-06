@@ -101,9 +101,13 @@ func Action() actioncontract.ActionDefinition {
 	return actioncontract.ActionDefinition{
 		Key: ActionKey, Owner: "module:" + Owner, SourceKind: "module_http",
 		CapabilityKey: "console.code_events", CapabilityLabel: "编码事件", OperationKey: "publish", OperationLabel: "发布编码事件", Label: "发布编码生命周期事件",
-		Exposures: []actioncontract.Exposure{actioncontract.ExposurePublic},
-		Authorization: actioncontract.Authorization{
-			Strategy: actioncontract.AuthorizationSigned, PolicyKey: ActionKey, Audiences: []string{"domainry-runtime", "domainry-console"},
+		Exposures:     []actioncontract.Exposure{actioncontract.ExposurePublic},
+		Authorization: actioncontract.Authorization{Strategy: actioncontract.AuthorizationAuthenticated},
+		Permission: &actioncontract.PermissionDefinition{
+			Key: ActionKey, Owner: "module:" + Owner, ModuleKey: "code", GroupKey: "code_events",
+			ResourceKey: "console.code_events", OperationKey: "publish", Label: "发布编码生命周期事件", Category: "编码环境",
+			GrantMode: actioncontract.PermissionGrantDirect, ScopeKind: actioncontract.PermissionScopeNone,
+			DefaultLocale: "zh-CN", LifecycleStatus: actioncontract.LifecycleActive,
 		},
 		HTTP:        &actioncontract.HTTPBinding{Method: http.MethodPost, RouteTemplate: RoutePath},
 		EffectClass: actioncontract.EffectWrite, RiskLevel: actioncontract.RiskMedium, IdempotencyDecision: "source_event_id",

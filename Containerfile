@@ -11,13 +11,16 @@ RUN apk add --no-cache git
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=secret,id=github_token,required=true \
+    --mount=type=cache,target=/go/pkg/mod \
     github_token="$(cat /run/secrets/github_token)" \
     && git config --global url."https://x-access-token:${github_token}@github.com/".insteadOf "https://github.com/" \
     && GOPRIVATE=github.com/domainry/* go mod download \
     && rm -f "${HOME}/.gitconfig"
 COPY backend/ ./backend/
 ARG DOMAINRY_CONSOLE_VERSION=development
-RUN GOWORK=off CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags "-s -w -X main.version=${DOMAINRY_CONSOLE_VERSION}" -o /out/domainry-console ./backend/cmd/console
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    --mount=type=cache,target=/go/pkg/mod \
+    GOWORK=off CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags "-s -w -X main.version=${DOMAINRY_CONSOLE_VERSION}" -o /out/domainry-console ./backend/cmd/console
 
 FROM alpine:3.22 AS frontend-package
 WORKDIR /frontend
