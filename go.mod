@@ -6,19 +6,21 @@ require (
 	github.com/domainry/domainry-audit v0.1.52
 	github.com/domainry/domainry-connector-sdk v0.1.28
 	github.com/domainry/domainry-connectors v0.1.37
+	github.com/domainry/domainry-delivery v0.1.97
 	github.com/domainry/domainry-foundation v0.2.40
 	github.com/domainry/domainry-identity v0.2.108
 	github.com/domainry/domainry-identity-sdk v0.1.52
 	github.com/domainry/domainry-integration v0.1.74
 	github.com/domainry/domainry-integration-sdk v0.1.33
 	github.com/domainry/domainry-knowledge v0.1.126
+	github.com/domainry/domainry-knowledge-sdk v0.1.49
 	github.com/domainry/domainry-lifecycle v0.1.50
 	github.com/domainry/domainry-metadata v0.1.45
 	github.com/domainry/domainry-monitoring v0.2.59
 	github.com/domainry/domainry-notification v0.1.51
 	github.com/domainry/domainry-notification-sdk v0.1.29
 	github.com/domainry/domainry-report v0.1.52
-	github.com/domainry/domainry-runtime v0.1.370
+	github.com/domainry/domainry-runtime v0.1.371
 	github.com/domainry/domainry-scheduler v0.1.59
 )
 
@@ -55,7 +57,7 @@ require (
 	github.com/domainry/domainry-agent-sdk v0.1.89 // indirect
 	github.com/domainry/domainry-audit-sdk v0.1.25 // indirect
 	github.com/domainry/domainry-data-exchange-sdk v0.3.24 // indirect
-	github.com/domainry/domainry-knowledge-sdk v0.1.49 // indirect
+	github.com/domainry/domainry-delivery-sdk v0.1.38 // indirect
 	github.com/domainry/domainry-lifecycle-sdk v0.1.36 // indirect
 	github.com/domainry/domainry-metadata-sdk v0.1.22 // indirect
 	github.com/domainry/domainry-monitoring-sdk v0.2.10 // indirect
@@ -64,6 +66,7 @@ require (
 	github.com/domainry/domainry-scheduler-sdk v0.1.33 // indirect
 	github.com/domainry/domainry-tools-sdk v0.1.32 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
+	github.com/gabriel-vasile/mimetype v1.4.15 // indirect
 	github.com/go-asn1-ber/asn1-ber v1.5.8 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
 	github.com/go-ldap/ldap/v3 v3.4.15 // indirect
@@ -104,12 +107,12 @@ require (
 	go.uber.org/atomic v1.11.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.27.1 // indirect
-	golang.org/x/crypto v0.55.0 // indirect
-	golang.org/x/net v0.58.0 // indirect
+	golang.org/x/crypto v0.57.0 // indirect
+	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
-	golang.org/x/sync v0.22.0 // indirect
-	golang.org/x/sys v0.47.0 // indirect
-	golang.org/x/text v0.41.0 // indirect
+	golang.org/x/sync v0.23.0 // indirect
+	golang.org/x/sys v0.48.0 // indirect
+	golang.org/x/text v0.42.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260803160001-6ac0973c030d // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260803160001-6ac0973c030d // indirect
 	google.golang.org/grpc v1.83.2 // indirect

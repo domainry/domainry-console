@@ -68,7 +68,7 @@ export const navigationGroups: NavigationGroup[] = [
     items: [
       { key: "environments", label: "环境管理", icon: Database, permission: "code.environments.", sourceOwner: "domainry-code-control" },
       { key: "blueprints", label: "环境模板", icon: Boxes, permission: "code.environment_blueprints.", sourceOwner: "domainry-code-control" },
-      { key: "deployment", label: "部署管理", icon: Cloud, permission: "delivery.", sourceOwner: "domainry-delivery", status: "planned" },
+      { key: "deployment", label: "部署管理", icon: Cloud, permission: "delivery_", sourceOwner: "domainry-delivery" },
       { key: "automations", label: "自动化", icon: Workflow, permission: "scheduler.", sourceOwner: "domainry-scheduler" },
       { key: "integrations", label: "企业集成", icon: PlugZap, permission: "integration.", sourceOwner: "domainry-integration" },
     ],

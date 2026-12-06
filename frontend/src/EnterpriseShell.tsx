@@ -18,6 +18,7 @@ import { GuardPage } from "@/pages/GuardPage"
 import { AccessPoliciesPage } from "@/pages/AccessPoliciesPage"
 import { IntegrationsPage } from "@/pages/IntegrationsPage"
 import { AutomationsPage } from "@/pages/AutomationsPage"
+import { DeliveryPage } from "@/pages/DeliveryPage"
 import { AnalyticsPage } from "@/pages/AnalyticsPage"
 import { KnowledgePage } from "@/pages/KnowledgePage"
 import { LifecyclePage } from "@/pages/LifecyclePage"
@@ -339,6 +340,7 @@ function renderPage(route: string, session: IdentitySession, navigate: (key: str
   if (route === "access-policies") return <AccessPoliciesPage session={session} />
   if (route === "integrations") return <IntegrationsPage session={session} />
   if (route === "automations") return <AutomationsPage session={session} />
+  if (route === "deployment") return <DeliveryPage />
   if (route === "analytics") return <AnalyticsPage />
   if (route === "knowledge") return <KnowledgePage session={session} />
   if (route === "lifecycle") return <LifecyclePage session={session} />

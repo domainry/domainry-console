@@ -814,6 +814,55 @@ export type SchedulerPlanWrite = {
 export type SchedulerPlanReceipt = { plan: SchedulerPlan; replay: boolean }
 export type SchedulerPlanPage = { items: SchedulerPlan[]; next_cursor?: number }
 
+export type DeliveryAvailableAction = {
+  command: string
+  target_id?: string
+  actor_kind: "human" | "agent" | "system"
+}
+
+export type DeliveryDeploymentAttempt = {
+  id: string
+  outcome: "success" | "failure" | "cancelled" | "unknown"
+  environment_ref: string
+  launch_url?: string
+  receipt_ref?: string
+  failure_kind?: "source" | "platform"
+  failure_owner?: string
+  delivery_unit_id?: string
+  started_at: number | string
+  resolved_at?: number | string
+}
+
+export type DeliveryRelease = {
+  id: string
+  version: string
+  code_revision: string
+  product_revision: number
+  product_revision_ref: string
+  model_sha256: string
+  environment_ref: string
+  status: "draft" | "approved" | "cancelled" | "live" | "failed" | "needs_reconciliation"
+  approved_by?: string
+  approved_at?: number | string
+  deployment_attempts: DeliveryDeploymentAttempt[]
+  created_at: number | string
+}
+
+export type DeliveryRun = {
+  id: string
+  name: string
+  code: string
+  goal: string
+  revision: number
+  stage: "development" | "testing" | "acceptance" | "release" | "live"
+  product: { id: string; name: string; code: string; product_revision: number }
+  feature: { id: string; title: string; summary: string; priority: string }
+  releases: DeliveryRelease[]
+  workflow: { available_actions: DeliveryAvailableAction[]; release_gates: Array<{ code: string; label: string; detail: string; ok: boolean }> }
+  created_at: number | string
+  updated_at: number | string
+}
+
 export async function projectResponse<T>(path: string, init: RequestInit = {}): Promise<{ data: T; headers: Headers }> {
   if (!path.startsWith("/")) throw new Error(`Project path must start with '/': ${path}`)
   const headers = new Headers(init.headers)
@@ -946,6 +995,16 @@ function schedulerCommandHeaders(reason: string, confirmed = false) {
   const key = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}`
   const headers = new Headers({
     "Idempotency-Key": `domainry-console-scheduler-${key}`,
+    "X-Operation-Reason": reason.trim(),
+  })
+  if (confirmed) headers.set("X-Operation-Confirmation", "confirmed")
+  return headers
+}
+
+function deliveryCommandHeaders(reason: string, confirmed = false) {
+  const key = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}`
+  const headers = new Headers({
+    "Idempotency-Key": `domainry-console-delivery-${key}`,
     "X-Operation-Reason": reason.trim(),
   })
   if (confirmed) headers.set("X-Operation-Confirmation", "confirmed")
@@ -1731,6 +1790,20 @@ export const projectClient = {
       method: "POST",
       headers: schedulerCommandHeaders(note, true),
       body: JSON.stringify({ note }),
+    }),
+  },
+  delivery: {
+    runs: () => projectRequest<{ data: DeliveryRun[] }>("/api/delivery/delivery-runs"),
+    run: (runID: string) => projectRequest<DeliveryRun>(`/api/delivery/delivery-runs/${encodeURIComponent(runID)}`),
+    command: (run: DeliveryRun, command: string, payload: Record<string, unknown>, reason: string, confirmed = false) => projectRequest<DeliveryRun>(`/api/delivery/delivery-runs/${encodeURIComponent(run.id)}/commands`, {
+      method: "POST",
+      headers: deliveryCommandHeaders(reason, confirmed),
+      body: JSON.stringify({
+        client_id: `domainry-console-delivery-${crypto.randomUUID()}`,
+        expected_revision: run.revision,
+        type: command,
+        payload,
+      }),
     }),
   },
   models: {

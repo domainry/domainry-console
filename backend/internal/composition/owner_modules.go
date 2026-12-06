@@ -7,6 +7,7 @@ import (
 	connectorsmodule "github.com/domainry/domainry-connectors/module"
 	webpush "github.com/domainry/domainry-connectors/providers/notification/web_push"
 	"github.com/domainry/domainry-console/backend/internal/codeevents"
+	deliverymodule "github.com/domainry/domainry-delivery/module"
 	identitymodule "github.com/domainry/domainry-identity/module"
 	integrationmodule "github.com/domainry/domainry-integration/module"
 	knowledgemodule "github.com/domainry/domainry-knowledge/module"
@@ -48,4 +49,5 @@ func installOwnerModules(options *runtimehost.Options, notifications *codeevents
 	options.NotificationFactory = newNotificationFactoryBridge(notificationmodule.NewFactory(notificationmodule.OptionsFromEnvironment()), notifications)
 	options.ReportFactory = reportmodule.NewFactory()
 	options.SchedulerFactory = schedulermodule.NewFactory(schedulermodule.OptionsFromEnvironment())
+	options.DeliveryFactory = deliverymodule.NewFactory()
 }
