@@ -205,7 +205,7 @@ describe("runnable frontend foundation", () => {
     let statusAttempts = 0
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.endsWith("/api/auth/refresh")) return Response.json(session)
+      if (url.endsWith("/api/auth/refresh")) return Response.json(loginSession)
       if (url.endsWith("/api/project/status")) {
         statusAttempts += 1
         if (statusAttempts === 1) return Response.json({

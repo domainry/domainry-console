@@ -2,6 +2,7 @@ import { type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, us
 import { Bell, Building2, Check, ChevronDown, Command, Copy, Database, LogOut, Menu, Search, ShieldCheck, UserRound, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { AccessibleDialog } from "@/components/AccessibleDialog"
 import { FailureNotice } from "@/components/SurfaceState"
 import { authClient, type IdentitySession, type IdentityTenantMembership, type TOTPResult } from "@/auth-client"

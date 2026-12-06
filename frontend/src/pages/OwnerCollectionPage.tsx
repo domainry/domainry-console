@@ -88,17 +88,6 @@ const sourceDescriptors: Record<string, Descriptor> = {
       { key: "severity", label: "级别" }, { key: "action_state", label: "处理状态" }, { key: "last_occurred_at", label: "发生时间", format: formatDate },
     ],
   },
-  audit: {
-    eyebrow: "安全与治理",
-    title: "审计日志",
-    description: "不可变治理事件直接来自 Audit；Console 不跨库读取或复制审计表。",
-    sourceOwner: "domainry-audit",
-    load: projectClient.audit,
-    columns: [
-      { key: "event", label: "事件" }, { key: "actor_id", label: "操作者", mono: true }, { key: "object_key", label: "对象" },
-      { key: "record_id", label: "记录", mono: true }, { key: "result", label: "结果" }, { key: "created_at", label: "时间", format: formatDate },
-    ],
-  },
 }
 
 export function OwnerCollectionPage({ pageKey, permissions = [] }: { pageKey: string; permissions?: string[] }) {

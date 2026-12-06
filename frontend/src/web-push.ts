@@ -25,9 +25,9 @@ export async function webPushState(): Promise<{ state: WebPushState; reason?: st
     return { state: "unsupported" }
   }
   if (Notification.permission === "denied") return { state: "blocked" }
-  const readiness = await readiness()
-  if (!readiness.ready || !readiness.public_key) {
-    return { state: "unconfigured", reason: readiness.reason || readiness.status }
+  const configuration = await readiness()
+  if (!configuration.ready || !configuration.public_key) {
+    return { state: "unconfigured", reason: configuration.reason || configuration.status }
   }
   const registration = await navigator.serviceWorker.register(SERVICE_WORKER_PATH, { scope: "/" })
   const browserSubscription = await registration.pushManager.getSubscription()

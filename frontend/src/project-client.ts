@@ -1638,11 +1638,6 @@ export const projectClient = {
     if (query.trim()) params.set("query", query.trim())
     return projectRequest<CursorPage<SourceRecord>>(`/api/notification/inbox?${params.toString()}`)
   },
-  audit(query = "") {
-    const params = new URLSearchParams({ page_size: "100" })
-    if (query.trim()) params.set("query", query.trim())
-    return projectRequest<CursorPage<SourceRecord>>(`/api/audit/governance/events?${params.toString()}`)
-  },
   integration: {
     catalog: () => projectRequest<{ connectors: SourceRecord[]; connections: IntegrationConnection[]; count: number }>("/api/integration/catalog"),
     connections: () => projectRequest<{ connections: IntegrationConnection[]; count: number }>("/api/integration/connections"),
@@ -1865,7 +1860,7 @@ export async function searchEnterpriseAssets(query: string, accessibleRoutes: st
     id: item.environmentBlueprintId, kind: "环境模板", label: item.displayName, description: `${item.repositoryBindingId} · v${item.version}`, source_owner: "domainry-code-control", route: "blueprints",
   }))))
   if (routes.has("environments")) searches.push(projectClient.code.environments.list().then((page) => page.items.map((item) => assetResult({
-    id: item.environmentId, kind: "环境", label: item.displayName, description: `${item.repositoryBindingId} · ${item.organizationId}`, source_owner: "domainry-code-control", route: "environments", status: item.status,
+    id: item.environmentId, kind: "环境", label: item.displayName, description: `${item.repositoryBindingId} · ${item.organizationId}`, source_owner: "domainry-code-control", route: "environments", status: item.workspaceStatus,
   }))))
   if (routes.has("knowledge")) searches.push(projectRequest<KnowledgeLibraryPage>("/knowledge/libraries?limit=40").then((page) => page.items.map((item) => assetResult({
     id: item.id, kind: "知识库", label: item.name, description: item.description, source_owner: "domainry-knowledge", route: "knowledge", status: item.archived ? "archived" : "active",

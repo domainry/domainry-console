@@ -11,6 +11,7 @@ import { projectClient, type Budget, type ModelEntry, type ModelPolicy, type Sec
 type Field = {
   key: string
   label: string
+  help?: string
   type?: "text" | "number" | "password" | "select" | "boolean" | "textarea"
   required?: boolean
   options?: Array<{ value: string; label: string }>
@@ -343,7 +344,7 @@ function Editor({ title, fields, value: initial, onClose, onSubmit }: { title: s
 
 function EditorField({ field, value, onChange }: { field: Field; value: unknown; onChange: (value: unknown) => void }) {
   if (field.type === "boolean") return <label className="checkbox-field"><input type="checkbox" checked={value === true} onChange={(event) => onChange(event.target.checked)} /><span><strong>{field.label}</strong><small>策略会显式保存此开关。</small></span></label>
-  return <label className="form-field"><span>{field.label}{field.required && <em>必填</em>}</span>{field.type === "select" ? <select required={field.required} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)}>{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : field.type === "textarea" ? <textarea value={String(value ?? "")} required={field.required} onChange={(event) => onChange(event.target.value)} /> : <Input type={field.type === "number" ? "number" : field.type === "password" ? "password" : "text"} value={String(value ?? "")} required={field.required} onChange={(event) => onChange(field.type === "number" ? Number(event.target.value) : event.target.value)} />}</label>
+  return <label className="form-field"><span>{field.label}{field.required && <em>必填</em>}</span>{field.type === "select" ? <select required={field.required} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)}>{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : field.type === "textarea" ? <textarea value={String(value ?? "")} required={field.required} onChange={(event) => onChange(event.target.value)} /> : <Input type={field.type === "number" ? "number" : field.type === "password" ? "password" : "text"} value={String(value ?? "")} required={field.required} onChange={(event) => onChange(field.type === "number" ? Number(event.target.value) : event.target.value)} />}{field.help && <small>{field.help}</small>}</label>
 }
 
 function Loading() { return <SurfaceState tone="loading" title="正在读取 Source Owner 事实" /> }

@@ -136,6 +136,7 @@
   .enterprise-content { width: 100%; max-width: 1540px; margin: 0 auto; padding: 30px 28px 56px; }
   .enterprise-content-native { max-width: none; padding: 0; }
   .enterprise-content-native .knowledge-workspace { height: calc(100dvh - 56px); }
+  .knowledge-bootstrap { display: grid; height: calc(100dvh - 56px); place-items: center; color: #737984; font-size: 13px; }
   .workspace-page { min-width: 0; }
   .page-heading { display: flex; min-height: 76px; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
   .page-heading > div { max-width: 830px; }
