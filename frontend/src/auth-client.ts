@@ -9,12 +9,14 @@ export type IdentitySession = {
   access_token: string
   expires_at?: string
   default_role: string
+  roles?: IdentityRole[]
   permissions?: string[]
   must_change_password?: boolean
   user: IdentityUser & { id: string }
 }
 
 type IdentityUser = { user_id: string; name?: string; email?: string }
+export type IdentityRole = { role_id?: string; key: string; label?: string }
 type IdentitySessionResponse = Omit<IdentitySession, "user"> & { user: IdentityUser }
 
 export type IdentityProvider = {

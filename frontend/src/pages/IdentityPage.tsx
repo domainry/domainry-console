@@ -6,7 +6,7 @@ import { AccessibleDialog } from "@/components/AccessibleDialog"
 import { FailureNotice, SurfaceState } from "@/components/SurfaceState"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { projectClient, type IdentityAuthProvider, type IdentityAuthProviderRoleMapping, type IdentityAuthProviderSetup, type SourceRecord } from "@/project-client"
+import { projectClient, type IdentityAuthProvider, type IdentityAuthProviderRoleMapping, type IdentityAuthProviderSetup, type IdentityEnterpriseDomain, type IdentityLoginPolicy, type SourceRecord } from "@/project-client"
 
 type ProviderDraft = {
   key: string
@@ -46,18 +46,40 @@ export function IdentityPage({ session }: { session: IdentitySession }) {
   const [providers, setProviders] = useState<IdentityAuthProvider[]>([])
   const [roles, setRoles] = useState<SourceRecord[]>([])
   const [checks, setChecks] = useState<Record<string, IdentityAuthProviderSetup>>({})
+  const [loginPolicy, setLoginPolicy] = useState<IdentityLoginPolicy | null>(null)
+  const [localPasswordEnabled, setLocalPasswordEnabled] = useState(true)
+  const [requireMFAWhenEnrolled, setRequireMFAWhenEnrolled] = useState(false)
+  const [domains, setDomains] = useState<IdentityEnterpriseDomain[]>([])
+  const [domain, setDomain] = useState("")
   const [editing, setEditing] = useState<IdentityAuthProvider | null | undefined>(undefined)
+  const [submitting, setSubmitting] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [notice, setNotice] = useState("")
   const canSetup = has(session, "auth.providers.setup")
+  const canReadPolicy = has(session, "identity.login_policy.get")
+  const canPublishPolicy = has(session, "identity.login_policy.publish")
+  const canListDomains = has(session, "identity.enterprise_domains.list")
+  const canCreateDomain = has(session, "identity.enterprise_domains.create")
+  const canVerifyDomain = has(session, "identity.enterprise_domains.verify")
 
   async function load() {
     setLoading(true); setError(null)
     try {
-      const [nextProviders, nextRoles] = await Promise.all([projectClient.identity.authProviders.list(), projectClient.roles()])
+      const [nextProviders, nextRoles, nextPolicy, nextDomains] = await Promise.all([
+        projectClient.identity.authProviders.list(),
+        projectClient.roles(),
+        canReadPolicy ? projectClient.identity.loginPolicy.get() : Promise.resolve(null),
+        canListDomains ? projectClient.identity.enterpriseDomains.list() : Promise.resolve([]),
+      ])
       setProviders(nextProviders)
       setRoles(nextRoles)
+      setLoginPolicy(nextPolicy)
+      if (nextPolicy) {
+        setLocalPasswordEnabled(nextPolicy.local_password_enabled)
+        setRequireMFAWhenEnrolled(nextPolicy.require_mfa_when_enrolled)
+      }
+      setDomains(nextDomains)
       const setupEntries = await Promise.all(nextProviders
         .filter((provider) => provider.type === "oidc" || provider.type === "saml")
         .map(async (provider) => [provider.key, await projectClient.identity.authProviders.check(provider.key)] as const))
@@ -75,6 +97,54 @@ export function IdentityPage({ session }: { session: IdentitySession }) {
   const enabled = enterpriseProviders.filter((provider) => provider.enabled).length
   const jit = enterpriseProviders.filter((provider) => provider.enabled && provider.auto_create_users).length
 
+  async function publishLoginPolicy(event: FormEvent) {
+    event.preventDefault()
+    if (!loginPolicy) return
+    setSubmitting(true); setError(null); setNotice("")
+    try {
+      const next = await projectClient.identity.loginPolicy.publish({
+        local_password_enabled: localPasswordEnabled,
+        require_mfa_when_enrolled: requireMFAWhenEnrolled,
+        expected_revision: loginPolicy.revision,
+      })
+      setLoginPolicy(next)
+      setNotice(`登录策略修订 ${next.revision} 已发布`)
+    } catch (cause) {
+      setError(cause)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function createDomain(event: FormEvent) {
+    event.preventDefault()
+    if (!domain.trim()) return
+    setSubmitting(true); setError(null); setNotice("")
+    try {
+      const created = await projectClient.identity.enterpriseDomains.create(domain.trim())
+      setDomain("")
+      setDomains((current) => [created, ...current.filter((item) => item.domain_id !== created.domain_id)])
+      setNotice(`已为 ${created.domain} 创建 DNS 验证挑战`)
+    } catch (cause) {
+      setError(cause)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function verifyDomain(item: IdentityEnterpriseDomain) {
+    setSubmitting(true); setError(null); setNotice("")
+    try {
+      const verified = await projectClient.identity.enterpriseDomains.verify(item.domain_id)
+      setDomains((current) => current.map((candidate) => candidate.domain_id === verified.domain_id ? verified : candidate))
+      setNotice(`${verified.domain} 验证状态：${domainStatus(verified.status)}`)
+    } catch (cause) {
+      setError(cause)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return <div className="page-stack identity-page">
     <header className="page-heading"><div><p className="page-eyebrow">Identity Authentication Authority</p><h1>身份认证</h1><p>OIDC、SAML、JIT 和登录入口由 Identity 持有。Console 只编辑脱敏配置，不保存 Provider Secret，也不实现第二套登录策略。</p></div><div className="heading-actions"><Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw />刷新</Button>{canSetup && <Button onClick={() => setEditing(null)}><Plus />新增企业登录</Button>}</div></header>
     <div className="owner-strip"><span><Check />权威数据源</span><code>domainry-identity</code><span className="owner-status">登录流与配置实时生效</span></div>
@@ -85,7 +155,7 @@ export function IdentityPage({ session }: { session: IdentitySession }) {
       <IdentityMetric icon={<Fingerprint />} label="企业登录" value={`${enabled} 个已启用`} note={`${enterpriseProviders.length} 个 OIDC / SAML 配置`} />
       <IdentityMetric icon={<Users />} label="JIT 建号" value={`${jit} 个来源`} note="仅对明确启用的 Provider 生效" />
       <IdentityMetric icon={<ShieldCheck />} label="本地 MFA" value="TOTP 可用" note="用户自助绑定，管理员可撤销因子" />
-      <IdentityMetric icon={<KeyRound />} label="SCIM 2.0" value="协议已提供" note="凭据管理仍需 Identity 源契约" />
+      <IdentityMetric icon={<KeyRound />} label="SCIM 2.0" value="受管凭据" note="Service Users 可创建、轮换和吊销专用 Token" />
     </section>
 
     <section className="catalog-section"><header><div><p className="page-eyebrow">Enterprise login</p><h2>OIDC / SAML 登录源</h2><p>只有配置检查通过并由 Identity 标记为启用的 Provider 才会进入登录入口。</p></div><span className="table-total">{enterpriseProviders.length} 个</span></header>
@@ -93,9 +163,11 @@ export function IdentityPage({ session }: { session: IdentitySession }) {
     </section>
 
     <div className="identity-governance-grid">
-      <section className="catalog-section"><header><div><p className="page-eyebrow">Provisioning</p><h2>SCIM 目录同步</h2></div></header><div className="identity-boundary"><KeyRound /><div><strong>协议实现已就绪，管理面尚未闭环</strong><p>Identity 已提供 `/scim/v2` Users、Groups、PATCH、ETag 和租户隔离，但凭据仍来自安装环境变量。控制台不会伪造 Token 创建、轮换、到期或最后使用时间。</p><code>IDENTITY_SCIM_BEARER_TOKENS</code></div></div></section>
-      <section className="catalog-section"><header><div><p className="page-eyebrow">Login policy</p><h2>MFA 与登录策略</h2></div></header><div className="identity-boundary"><ShieldCheck /><div><strong>账户级 MFA 已可用</strong><p>用户可自助绑定 TOTP，管理员可在用户管理撤销因子。当前“已绑定用户登录强制 MFA”仍是安装策略，未发布租户管理契约。</p><code>AUTH_TOTP_LOGIN_MFA_WHEN_ENROLLED</code></div></div></section>
+      <section className="catalog-section"><header><div><p className="page-eyebrow">Provisioning</p><h2>SCIM 目录同步</h2></div></header><div className="identity-boundary"><KeyRound /><div><strong>使用受管服务账号凭据</strong><p>在“服务账号”中创建 SCIM 专用凭据。Identity 只接受 Audience <code>domainry-identity-scim</code> 与 Grant <code>identity.scim.provision</code> 的组合，并逐请求检查到期、吊销、账号状态和租户边界。</p></div></div></section>
+      <section className="catalog-section"><header><div><p className="page-eyebrow">Login policy</p><h2>MFA 与登录策略</h2><p>策略由 Identity 持久化并用 Revision 防止并发覆盖。</p></div></header>{canReadPolicy && loginPolicy ? <form className="credential-form" onSubmit={publishLoginPolicy}><label className="checkbox-field"><input type="checkbox" checked={localPasswordEnabled} onChange={(event) => setLocalPasswordEnabled(event.target.checked)} /><span><strong>允许本地密码登录</strong><small>关闭后，本地密码入口在验密前直接拒绝；企业登录源不受影响。</small></span></label><label className="checkbox-field"><input type="checkbox" checked={requireMFAWhenEnrolled} onChange={(event) => setRequireMFAWhenEnrolled(event.target.checked)} /><span><strong>已绑定 MFA 的用户必须二次验证</strong><small>仅对已经存在活动 MFA 因子的用户生效。</small></span></label><div className="heading-actions"><span className="table-total">Revision {loginPolicy.revision}</span>{canPublishPolicy && <Button type="submit" disabled={submitting}>{submitting ? "正在发布…" : "发布登录策略"}</Button>}</div></form> : <div className="identity-boundary"><ShieldCheck /><div><strong>没有读取登录策略的权限</strong><p>需要 <code>identity.login_policy.get</code> Capability。</p></div></div>}</section>
     </div>
+
+    <section className="catalog-section"><header><div><p className="page-eyebrow">Verified domains</p><h2>企业域名验证</h2><p>Identity 签发 DNS TXT Challenge；只有有效已验证域名才能进入启用了域约束的 JIT 建号。</p></div><span className="table-total">{domains.length} 个</span></header>{canCreateDomain && <form className="table-toolbar" onSubmit={createDomain}><label className="search-control"><Fingerprint /><Input required value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="example.com" /></label><Button type="submit" disabled={submitting || !domain.trim()}><Plus />创建验证</Button></form>}<div className="data-region">{canListDomains ? domains.length ? <table className="data-table"><thead><tr><th>域名</th><th>状态</th><th>TXT Record</th><th>Challenge 到期</th><th>验证有效期</th><th>操作</th></tr></thead><tbody>{domains.map((item) => <tr key={item.domain_id}><td data-label="域名"><strong>{item.domain}</strong></td><td data-label="状态"><span className={`status-label status-${item.status === "verified" ? "active" : "pending"}`}>{domainStatus(item.status)}</span></td><td data-label="TXT Record"><code>{item.dns_record_name}</code><small className="table-description mono">{item.dns_record_value}</small></td><td data-label="Challenge 到期">{formatDate(item.challenge_expires_at)}</td><td data-label="验证有效期">{formatDate(item.verified_until)}</td><td data-label="操作">{canVerifyDomain && <Button variant="outline" size="sm" disabled={submitting} onClick={() => void verifyDomain(item)}>立即验证</Button>}</td></tr>)}</tbody></table> : <SurfaceState tone="empty" icon={<Fingerprint />} title="还没有企业域名" description="创建 DNS Challenge 后，将 TXT 记录配置到域名解析，再执行验证。" /> : <SurfaceState tone="empty" icon={<ShieldCheck />} title="没有企业域名读取权限" description="需要 identity.enterprise_domains.list Capability。" />}</div></section>
     {editing !== undefined && <ProviderDialog provider={editing} roles={roles} onClose={() => setEditing(undefined)} onSaved={(result) => { setEditing(undefined); setNotice(`${result.provider.label || result.provider.key} 已保存，状态：${setupStatus(result.setup_check.status)}`); void load() }} />}
   </div>
 }
@@ -169,5 +241,6 @@ function parseRoleMappings(value: string): IdentityAuthProviderRoleMapping[] {
 function IdentityMetric({ icon, label, value, note }: { icon: ReactNode; label: string; value: string; note: string }) { return <div><span>{icon}{label}</span><strong>{value}</strong><small>{note}</small></div> }
 function Loading() { return <SurfaceState tone="loading" title="正在读取企业登录源" /> }
 function setupStatus(value?: string) { return ({ configured: "配置通过", configured_manual_provider_review_required: "需人工验证", blocked_missing_configuration: "缺少配置", remote_check_failed: "远端检查失败", provider_adapter_unavailable: "适配器不可用" } as Record<string, string>)[value ?? ""] ?? value ?? "待检查" }
+function domainStatus(value: string) { return ({ pending: "待验证", verified: "已验证", expired: "已过期" } as Record<string, string>)[value] ?? value }
 function formatDate(value?: string) { if (!value) return "—"; const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(parsed) }
 function has(session: IdentitySession, permission: string) { return (session.permissions ?? []).some((value) => value.split(";", 1)[0] === permission) }

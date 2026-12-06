@@ -65,6 +65,7 @@ export function EnterpriseShell({ session, onLogout }: { session: IdentitySessio
   const items = useMemo(() => groups.flatMap((group) => group.items), [groups])
   const current = navigationItem(route) ?? navigationItem("overview")!
   const displayName = session.user.name || session.user.email || "当前用户"
+  const roles = roleSummary(session)
   const mobileItems = ["overview", "sessions", "guard", "notifications"]
     .map((key) => items.find((item) => item.key === key))
     .filter((item): item is NavigationItem => Boolean(item))
@@ -223,7 +224,7 @@ export function EnterpriseShell({ session, onLogout }: { session: IdentitySessio
         role={compactNavigation && navigationOpen ? "dialog" : undefined}
       >
         <div className="sidebar-brand"><span className="brand-mark">D</span><div><strong>Domainry</strong><small>Enterprise Console</small></div><Button className="sidebar-close" variant="ghost" size="icon" aria-label="关闭导航" onClick={() => setNavigationOpen(false)}><X /></Button></div>
-        <div className="enterprise-switcher" aria-label="当前企业与角色"><span><Building2 /></span><div><strong>Domainry Enterprise</strong><small>{roleLabel(session.default_role)} · {session.tenant_id}</small></div></div>
+        <div className="enterprise-switcher" aria-label="当前企业与全部有效角色"><span><Building2 /></span><div><strong>Domainry Enterprise</strong><small>{roles} · {session.tenant_id}</small></div></div>
         <nav className="sidebar-scroll">
           {groups.map((group) => { const expanded = expandedGroups.has(group.label); return <section className="navigation-group" key={group.label}><button type="button" className="navigation-group-trigger" aria-expanded={expanded} onClick={() => toggleGroup(group.label)}><span>{group.label}</span><ChevronDown /></button>{expanded && <div className="navigation-group-links">{group.items.map((item) => {
             const Icon = item.icon
@@ -243,7 +244,7 @@ export function EnterpriseShell({ session, onLogout }: { session: IdentitySessio
           <div className="topbar-actions">
             <Button variant="ghost" size="icon" aria-label="打开通知中心" onClick={() => navigate("notifications")}><Bell /></Button>
             <div className="account-menu">
-              <button className="account-trigger" type="button" aria-label="用户菜单" aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)}><span>{displayName.slice(0, 1).toUpperCase()}</span><div><strong>{displayName}</strong><small>{roleLabel(session.default_role)}</small></div><ChevronDown /></button>
+              <button className="account-trigger" type="button" aria-label="用户菜单" aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)}><span>{displayName.slice(0, 1).toUpperCase()}</span><div><strong>{displayName}</strong><small>{roles}</small></div><ChevronDown /></button>
               {accountOpen && <div className="account-popover"><div><UserRound /><span><strong>{displayName}</strong><small>{session.user.email ?? session.user.user_id}</small></span></div><button type="button" onClick={() => { setAccountOpen(false); setSecurityOpen(true) }}><ShieldCheck />账号安全</button><button type="button" className="is-danger" onClick={() => void onLogout()}><LogOut />退出登录</button></div>}
             </div>
           </div>
@@ -368,4 +369,11 @@ function canAdministerResource(session: IdentitySession, resourceKey: string) {
 
 function roleLabel(role: string) {
   return ({ console_administrator: "企业管理员", engineer: "工程师", support: "客服", sales: "销售", executive: "管理者" } as Record<string, string>)[role] ?? role
+}
+
+function roleSummary(session: IdentitySession) {
+  const labels = (session.roles ?? [])
+    .map((role) => role.label?.trim() || roleLabel(role.key))
+    .filter((label, index, values) => label && values.indexOf(label) === index)
+  return labels.length ? labels.join("、") : roleLabel(session.default_role)
 }

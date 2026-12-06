@@ -122,6 +122,29 @@ export type IdentityAuthProviderSetup = {
   remote_check?: Record<string, unknown>
 }
 
+export type IdentityLoginPolicy = {
+  local_password_enabled: boolean
+  require_mfa_when_enrolled: boolean
+  revision: number
+  updated_by?: string
+  created_at?: string
+  updated_at?: string
+}
+
+export type IdentityEnterpriseDomain = {
+  domain_id: string
+  domain: string
+  status: "pending" | "verified" | "expired" | string
+  dns_record_name: string
+  dns_record_value: string
+  challenge_expires_at?: string
+  verified_at?: string
+  verified_until?: string
+  revision: number
+  created_at: string
+  updated_at: string
+}
+
 export type EnterpriseAssetSearchResult = {
   id: string
   kind: string
@@ -1521,6 +1544,24 @@ export const projectClient = {
       save: (key: string, input: Record<string, unknown>) => projectRequest<{ provider: IdentityAuthProvider; setup_check: IdentityAuthProviderSetup; effective: boolean }>(`/api/auth/providers/${encodeURIComponent(key)}/setup`, {
         method: "PUT",
         body: JSON.stringify(input),
+      }),
+    },
+    loginPolicy: {
+      get: () => projectRequest<IdentityLoginPolicy>("/api/identity/login-policy"),
+      publish: (input: { local_password_enabled: boolean; require_mfa_when_enrolled: boolean; expected_revision: number }) => projectRequest<IdentityLoginPolicy>("/api/identity/login-policy", {
+        method: "PUT",
+        body: JSON.stringify(input),
+      }),
+    },
+    enterpriseDomains: {
+      list: () => projectRequest<IdentityEnterpriseDomain[] | null>("/api/identity/enterprise-domains").then((items) => items ?? []),
+      create: (domain: string) => projectRequest<IdentityEnterpriseDomain>("/api/identity/enterprise-domains", {
+        method: "POST",
+        body: JSON.stringify({ domain }),
+      }),
+      verify: (domainID: string) => projectRequest<IdentityEnterpriseDomain>(`/api/identity/enterprise-domains/${encodeURIComponent(domainID)}/verify`, {
+        method: "POST",
+        body: "{}",
       }),
     },
     organizations: {

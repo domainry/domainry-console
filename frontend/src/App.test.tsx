@@ -9,6 +9,10 @@ const loginSession = {
   tenant_id: "tenant-1",
   access_token: "token-1",
   default_role: "administrator",
+  roles: [
+    { role_id: "role-admin", key: "administrator", label: "管理员" },
+    { role_id: "role-engineer", key: "engineer", label: "工程师" },
+  ],
   user: { user_id: "user-1", name: "测试管理员" },
 }
 

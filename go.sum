@@ -103,10 +103,10 @@ github.com/domainry/domainry-delivery-sdk v0.1.38 h1:dgprjdw/DTzS2zzTaldnBwbng+7
 github.com/domainry/domainry-delivery-sdk v0.1.38/go.mod h1:84AEAsHE4BXZll8QSCoJwlZ4SrTuZSZ9wKut4SsjNuE=
 github.com/domainry/domainry-foundation v0.2.40 h1:03qxM4CG919KSUnSG5NExhs10yClt3MdfVhPfWGfcFk=
 github.com/domainry/domainry-foundation v0.2.40/go.mod h1:v6xy71F8iujYjGxQ5OwfA3Rr0TcVzWi7hYcHPCPU8kk=
-github.com/domainry/domainry-identity v0.2.108 h1:ppgoRmdlHbZScBsrTCN6i5N4RPW8LO7eG2wBjbVCrWU=
-github.com/domainry/domainry-identity v0.2.108/go.mod h1:lQBvJPkk2bY2OBCRK2ty0of2IPMELARd0Etg3wvIeRg=
-github.com/domainry/domainry-identity-sdk v0.1.52 h1:sY6JX5vI+XWei+e6g10gbrLADoxcwYV3Ixpk4vAc4Ds=
-github.com/domainry/domainry-identity-sdk v0.1.52/go.mod h1:8VsciWc+1j76bvs/GcGEzoeMdzsuXx5sGRt8kNarLws=
+github.com/domainry/domainry-identity v0.2.110 h1:Vd6T2DKW2HYu1W7sfHYpvy8EQPgYU3jxMtbXZffoCTU=
+github.com/domainry/domainry-identity v0.2.110/go.mod h1:zzjgDbwTpzbp5mtfIhSEGB2/S1KRTmIFf35z3nOYYLQ=
+github.com/domainry/domainry-identity-sdk v0.1.54 h1:/xY1/u2DOojJODhY8Bw1NGkwaUSTngIcLXV81xbuGYc=
+github.com/domainry/domainry-identity-sdk v0.1.54/go.mod h1:8VsciWc+1j76bvs/GcGEzoeMdzsuXx5sGRt8kNarLws=
 github.com/domainry/domainry-integration v0.1.74 h1:ciJFJguy4QDoDWzj5hK2gF3c5kxETsKuyJMOb+JLcDg=
 github.com/domainry/domainry-integration v0.1.74/go.mod h1:/+ehNHtNvPNcyLsC+JKwOqDoiOoyNr95hBEqZNO2tDE=
 github.com/domainry/domainry-integration-sdk v0.1.33 h1:uWdEgy7WZy6lFfU3ZU4laLwcVNvsSAnspGH93rYE8I4=
