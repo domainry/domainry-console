@@ -4,7 +4,7 @@ import { Bell, Building2, Check, ChevronDown, Command, Copy, Database, LogOut, M
 import { Button } from "@/components/ui/button"
 import { AccessibleDialog } from "@/components/AccessibleDialog"
 import { FailureNotice } from "@/components/SurfaceState"
-import { authClient, type IdentitySession, type TOTPResult } from "@/auth-client"
+import { authClient, type IdentitySession, type IdentityTenantMembership, type TOTPResult } from "@/auth-client"
 import { accessibleNavigation, navigationItem, type NavigationItem } from "@/navigation"
 import { OverviewPage } from "@/pages/OverviewPage"
 import { OwnerCollectionPage, sourcePageExists } from "@/pages/OwnerCollectionPage"
@@ -46,13 +46,24 @@ const navigationFocusableSelector = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",")
 
-export function EnterpriseShell({ session, onLogout }: { session: IdentitySession; onLogout: () => Promise<void> }) {
+export function EnterpriseShell({
+  session,
+  onSessionChanged,
+  onLogout,
+}: {
+  session: IdentitySession
+  onSessionChanged: (session: IdentitySession) => void
+  onLogout: () => Promise<void>
+}) {
   const [route, setRoute] = useState(currentRoute)
   const [navigationOpen, setNavigationOpen] = useState(false)
   const [compactNavigation, setCompactNavigation] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(max-width: 899px)").matches)
   const [commandOpen, setCommandOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [securityOpen, setSecurityOpen] = useState(false)
+  const [tenantOpen, setTenantOpen] = useState(false)
+  const [tenantSwitching, setTenantSwitching] = useState("")
+  const [tenantError, setTenantError] = useState<unknown>(null)
   const [query, setQuery] = useState("")
   const [assetResults, setAssetResults] = useState<EnterpriseAssetSearchResult[]>([])
   const [assetSearching, setAssetSearching] = useState(false)
@@ -61,11 +72,16 @@ export function EnterpriseShell({ session, onLogout }: { session: IdentitySessio
   const commandResults = useRef<HTMLDivElement>(null)
   const menuToggle = useRef<HTMLButtonElement>(null)
   const navigation = useRef<HTMLElement>(null)
+  const accountTrigger = useRef<HTMLButtonElement>(null)
+  const accountPopover = useRef<HTMLDivElement>(null)
   const groups = useMemo(() => accessibleNavigation(session.default_role, session.permissions), [session.default_role, session.permissions])
   const items = useMemo(() => groups.flatMap((group) => group.items), [groups])
   const current = navigationItem(route) ?? navigationItem("overview")!
   const displayName = session.user.name || session.user.email || "当前用户"
   const roles = roleSummary(session)
+  const tenantMemberships = session.tenant_memberships ?? []
+  const currentTenant = tenantMemberships.find((membership) => membership.tenant_id === session.tenant_id)
+  const tenantLabel = currentTenant?.label || session.tenant_id
   const mobileItems = ["overview", "sessions", "guard", "notifications"]
     .map((key) => items.find((item) => item.key === key))
     .filter((item): item is NavigationItem => Boolean(item))
@@ -140,14 +156,57 @@ export function EnterpriseShell({ session, onLogout }: { session: IdentitySessio
         event.preventDefault()
         setCommandOpen(true)
       }
-      if (event.key === "Escape") {
-        setCommandOpen(false)
-        setAccountOpen(false)
-      }
+      if (event.key === "Escape") setCommandOpen(false)
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
+
+  useEffect(() => {
+    if (!accountOpen) return
+    const frame = window.requestAnimationFrame(() => accountPopover.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus())
+    const menuItems = () => Array.from(accountPopover.current?.querySelectorAll<HTMLElement>("[role='menuitem']:not([disabled])") ?? [])
+    function closeAccountMenu(restoreFocus: boolean) {
+      setAccountOpen(false)
+      if (restoreFocus) window.requestAnimationFrame(() => accountTrigger.current?.focus())
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        closeAccountMenu(true)
+        return
+      }
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return
+      const items = menuItems()
+      if (!items.length) return
+      event.preventDefault()
+      const current = items.indexOf(document.activeElement as HTMLElement)
+      const next = event.key === "Home" ? 0
+        : event.key === "End" ? items.length - 1
+          : event.key === "ArrowDown" ? (current + 1 + items.length) % items.length
+            : (current - 1 + items.length) % items.length
+      items[next]?.focus()
+    }
+    function onPointerDown(event: PointerEvent) {
+      if (!(event.target instanceof Node)) return
+      if (accountTrigger.current?.contains(event.target) || accountPopover.current?.contains(event.target)) return
+      closeAccountMenu(false)
+    }
+    function onFocusIn(event: FocusEvent) {
+      if (!(event.target instanceof Node)) return
+      if (accountTrigger.current?.contains(event.target) || accountPopover.current?.contains(event.target)) return
+      closeAccountMenu(false)
+    }
+    document.addEventListener("keydown", onKeyDown)
+    document.addEventListener("pointerdown", onPointerDown)
+    document.addEventListener("focusin", onFocusIn)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      document.removeEventListener("keydown", onKeyDown)
+      document.removeEventListener("pointerdown", onPointerDown)
+      document.removeEventListener("focusin", onFocusIn)
+    }
+  }, [accountOpen])
 
   useEffect(() => {
     if (commandOpen) window.setTimeout(() => commandInput.current?.focus(), 0)
@@ -171,6 +230,25 @@ export function EnterpriseShell({ session, onLogout }: { session: IdentitySessio
     window.location.hash = key
     setCommandOpen(false)
     setNavigationOpen(false)
+  }
+
+  function closeSecurity() {
+    setSecurityOpen(false)
+    window.requestAnimationFrame(() => accountTrigger.current?.focus())
+  }
+
+  async function switchTenant(membership: IdentityTenantMembership) {
+    if (membership.tenant_id === session.tenant_id) return
+    setTenantSwitching(membership.tenant_id)
+    setTenantError(null)
+    try {
+      onSessionChanged(await authClient.selectTenant(membership.tenant_id, session))
+      setTenantOpen(false)
+    } catch (cause) {
+      setTenantError(cause)
+    } finally {
+      setTenantSwitching("")
+    }
   }
 
   function toggleGroup(label: string) {
@@ -224,7 +302,9 @@ export function EnterpriseShell({ session, onLogout }: { session: IdentitySessio
         role={compactNavigation && navigationOpen ? "dialog" : undefined}
       >
         <div className="sidebar-brand"><span className="brand-mark">D</span><div><strong>Domainry</strong><small>Enterprise Console</small></div><Button className="sidebar-close" variant="ghost" size="icon" aria-label="关闭导航" onClick={() => setNavigationOpen(false)}><X /></Button></div>
-        <div className="enterprise-switcher" aria-label="当前企业与全部有效角色"><span><Building2 /></span><div><strong>Domainry Enterprise</strong><small>{roles} · {session.tenant_id}</small></div></div>
+        {tenantMemberships.length > 1
+          ? <button type="button" className="enterprise-switcher" aria-label={`切换企业，当前 ${tenantLabel}`} onClick={() => { setTenantError(null); setTenantOpen(true) }}><span><Building2 /></span><div><strong>{tenantLabel}</strong><small>{roles} · {session.tenant_id}</small></div><ChevronDown /></button>
+          : <div className="enterprise-switcher" aria-label="当前企业与全部有效角色"><span><Building2 /></span><div><strong>{tenantLabel}</strong><small>{roles} · {session.tenant_id}</small></div></div>}
         <nav className="sidebar-scroll">
           {groups.map((group) => { const expanded = expandedGroups.has(group.label); return <section className="navigation-group" key={group.label}><button type="button" className="navigation-group-trigger" aria-expanded={expanded} onClick={() => toggleGroup(group.label)}><span>{group.label}</span><ChevronDown /></button>{expanded && <div className="navigation-group-links">{group.items.map((item) => {
             const Icon = item.icon
@@ -239,13 +319,13 @@ export function EnterpriseShell({ session, onLogout }: { session: IdentitySessio
       <div className="enterprise-main">
         <header className="enterprise-topbar">
           <Button ref={menuToggle} className="menu-toggle" variant="ghost" size="icon" aria-label="打开导航" aria-controls="primary-navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(true)}><Menu /></Button>
-          <div className="breadcrumb"><span>Domainry Enterprise</span><strong>{current.label}</strong></div>
+          <div className="breadcrumb"><span>{tenantLabel}</span><strong>{current.label}</strong></div>
           <button className="command-trigger" type="button" onClick={() => setCommandOpen(true)}><Search /><span>搜索页面与能力</span><kbd>⌘ K</kbd></button>
           <div className="topbar-actions">
             <Button variant="ghost" size="icon" aria-label="打开通知中心" onClick={() => navigate("notifications")}><Bell /></Button>
             <div className="account-menu">
-              <button className="account-trigger" type="button" aria-label="用户菜单" aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)}><span>{displayName.slice(0, 1).toUpperCase()}</span><div><strong>{displayName}</strong><small>{roles}</small></div><ChevronDown /></button>
-              {accountOpen && <div className="account-popover"><div><UserRound /><span><strong>{displayName}</strong><small>{session.user.email ?? session.user.user_id}</small></span></div><button type="button" onClick={() => { setAccountOpen(false); setSecurityOpen(true) }}><ShieldCheck />账号安全</button><button type="button" className="is-danger" onClick={() => void onLogout()}><LogOut />退出登录</button></div>}
+              <button ref={accountTrigger} className="account-trigger" type="button" aria-label="用户菜单" aria-haspopup="menu" aria-controls="account-popover" aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)}><span>{displayName.slice(0, 1).toUpperCase()}</span><div><strong>{displayName}</strong><small>{roles}</small></div><ChevronDown /></button>
+              {accountOpen && <div ref={accountPopover} id="account-popover" className="account-popover" role="menu" aria-label="用户操作"><div role="presentation"><UserRound /><span><strong>{displayName}</strong><small>{session.user.email ?? session.user.user_id}</small></span></div><button type="button" role="menuitem" onClick={() => { setAccountOpen(false); setSecurityOpen(true) }}><ShieldCheck />账号安全</button><button type="button" role="menuitem" className="is-danger" onClick={() => void onLogout()}><LogOut />退出登录</button></div>}
             </div>
           </div>
         </header>
@@ -258,7 +338,8 @@ export function EnterpriseShell({ session, onLogout }: { session: IdentitySessio
       </nav>
 
       {commandOpen && <AccessibleDialog ariaLabel="命令搜索" backdropClassName="command-backdrop" className="command-dialog" onClose={() => setCommandOpen(false)}><label><Command /><input ref={commandInput} aria-label="搜索页面、能力和企业资产" aria-controls="command-search-results" aria-describedby="command-search-status" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onCommandInputKeyDown} placeholder="搜索页面、能力和企业资产" /><kbd>ESC</kbd></label><p id="command-search-status" className="sr-only" role="status" aria-live="polite">{assetSearching ? "正在查询企业资产" : query.trim() ? `找到 ${commandItems.length + assetResults.length} 个结果` : "输入关键词搜索"}</p><div ref={commandResults} id="command-search-results" className="command-results">{commandItems.length > 0 && <h3>页面与能力</h3>}{commandItems.map((item) => { const Icon = item.icon; return <button key={item.key} type="button" onKeyDown={onCommandResultKeyDown} onClick={() => navigate(item.key)}><span><Icon /></span><div><strong>{item.label}</strong><small>{item.sourceOwner}</small></div>{item.status === "planned" && <em>规划</em>}</button> })}{query.trim().length >= 2 && <h3>企业资产{assetSearching ? " · 正在查询 Source Owner" : ""}</h3>}{assetResults.map((item) => <button key={`${item.source_owner}.${item.kind}.${item.id}`} type="button" onKeyDown={onCommandResultKeyDown} onClick={() => { window.location.hash = `${item.route}?asset=${encodeURIComponent(item.id)}`; setCommandOpen(false) }}><span><Database /></span><div><strong>{item.label}</strong><small>{item.kind} · {item.source_owner}{item.description ? ` · ${item.description}` : ""}</small></div>{item.status && <em>{item.status}</em>}</button>)}{!assetSearching && !commandItems.length && !assetResults.length && <p>{query.trim().length < 2 ? "输入至少两个字符搜索企业资产" : "当前授权范围内没有匹配结果"}</p>}</div></AccessibleDialog>}
-      {securityOpen && <AccountSecurityDialog session={session} onClose={() => setSecurityOpen(false)} />}
+      {tenantOpen && <AccessibleDialog ariaLabel="切换企业" className="editor-dialog tenant-switch-dialog" onClose={() => setTenantOpen(false)}><header><div><p className="page-eyebrow">Enterprise Context</p><h2>切换企业</h2></div><Button variant="ghost" size="icon" aria-label="关闭对话框" onClick={() => setTenantOpen(false)}><X /></Button></header><p className="muted">切换会原子撤销当前逻辑 Session，并为目标企业签发新的 Session、角色与权限。</p>{tenantError != null && <FailureNotice cause={tenantError} />}<div className="tenant-membership-list">{tenantMemberships.map((membership) => { const active = membership.tenant_id === session.tenant_id; return <button key={membership.tenant_id} type="button" disabled={active || Boolean(tenantSwitching)} aria-current={active ? "true" : undefined} onClick={() => void switchTenant(membership)}><span><Building2 /></span><div><strong>{membership.label}</strong><small>{tenantMembershipRoles(membership)} · {membership.tenant_id}</small></div>{active ? <Check /> : tenantSwitching === membership.tenant_id ? <span className="loading-dot" /> : <ChevronDown />}</button> })}</div></AccessibleDialog>}
+      {securityOpen && <AccountSecurityDialog session={session} onClose={closeSecurity} />}
     </div>
   )
 }
@@ -342,7 +423,7 @@ function renderPage(route: string, session: IdentitySession, navigate: (key: str
   if (route === "integrations") return <IntegrationsPage session={session} />
   if (route === "automations") return <AutomationsPage session={session} />
   if (route === "deployment") return <DeliveryPage />
-  if (route === "analytics") return <AnalyticsPage />
+  if (route === "analytics") return <AnalyticsPage onNavigate={navigate} />
   if (route === "knowledge") return <KnowledgePage session={session} />
   if (route === "lifecycle") return <LifecyclePage session={session} />
   if (route === "audit") return <AuditPage session={session} />
@@ -376,4 +457,9 @@ function roleSummary(session: IdentitySession) {
     .map((role) => role.label?.trim() || roleLabel(role.key))
     .filter((label, index, values) => label && values.indexOf(label) === index)
   return labels.length ? labels.join("、") : roleLabel(session.default_role)
+}
+
+function tenantMembershipRoles(membership: IdentityTenantMembership) {
+  const labels = (membership.role_keys ?? []).map(roleLabel)
+  return labels.length ? labels.join("、") : membership.default_role ? roleLabel(membership.default_role) : "已授权成员"
 }

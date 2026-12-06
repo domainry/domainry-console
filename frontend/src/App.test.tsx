@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import App from "./App"
 
+vi.mock("./web-device", () => ({
+  ensureWebDevice: vi.fn(async () => ({ id: "test-device" })),
+}))
+
 const loginSession = {
   session_id: "session-1",
   tenant_id: "tenant-1",
@@ -22,6 +26,62 @@ afterEach(() => {
 })
 
 describe("runnable frontend foundation", () => {
+  it("consumes one-time Tenant selection and atomically switches the live enterprise session", async () => {
+    const requests: Array<{ url: string; init?: RequestInit }> = []
+    const memberships = [
+      { tenant_id: "tenant-north", user_id: "user-north", label: "北方企业", default_role: "engineer", role_keys: ["engineer"] },
+      { tenant_id: "tenant-south", user_id: "user-south", label: "南方企业", default_role: "administrator", role_keys: ["administrator"] },
+    ]
+    let tenantSelections = 0
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      requests.push({ url, init })
+      if (url.endsWith("/api/auth/refresh")) return new Response("{}", { status: 401 })
+      if (url.endsWith("/api/auth/login")) return Response.json({
+        status: "tenant_selection_required",
+        tenant_memberships: memberships,
+        expires_at: "2030-01-01T00:00:00Z",
+      })
+      if (url.endsWith("/api/auth/session/tenant")) {
+        tenantSelections += 1
+        const tenantID = JSON.parse(String(init?.body)).tenant_id as string
+        return Response.json({
+          ...loginSession,
+          session_id: `session-${tenantSelections}`,
+          tenant_id: tenantID,
+          access_token: tenantID === "tenant-north" ? "token-north" : "token-south",
+          tenant_memberships: memberships,
+        })
+      }
+      if (url.endsWith("/api/project/status")) return Response.json({ project_key: "domainry_console", project_name: "Domainry Console", status: "ready" })
+      if (url.endsWith("/api/console/overview")) return Response.json({ counts: {}, external_sources: [] })
+      return new Response("{}", { status: 404 })
+    }))
+    const user = userEvent.setup()
+    render(<App />)
+
+    await screen.findByRole("heading", { name: "登录 Domainry" })
+    await user.type(screen.getByLabelText("登录账号"), "multi@example.com")
+    await user.type(screen.getByLabelText("密码"), "secret")
+    await user.click(screen.getByRole("button", { name: "登录" }))
+
+    expect(await screen.findByRole("heading", { name: "选择企业" })).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /北方企业/ }))
+    expect(await screen.findByRole("button", { name: "切换企业，当前 北方企业" })).toBeInTheDocument()
+
+    const selectionRequests = requests.filter(({ url }) => url.endsWith("/api/auth/session/tenant"))
+    expect(JSON.parse(String(selectionRequests[0]?.init?.body))).toEqual({ tenant_id: "tenant-north" })
+    expect(new Headers(selectionRequests[0]?.init?.headers).has("Authorization")).toBe(false)
+
+    await user.click(screen.getByRole("button", { name: "切换企业，当前 北方企业" }))
+    await user.click(screen.getByRole("button", { name: /南方企业/ }))
+    expect(await screen.findByRole("button", { name: "切换企业，当前 南方企业" })).toBeInTheDocument()
+
+    const switchRequests = requests.filter(({ url }) => url.endsWith("/api/auth/session/tenant"))
+    expect(JSON.parse(String(switchRequests[1]?.init?.body))).toEqual({ tenant_id: "tenant-south" })
+    expect(new Headers(switchRequests[1]?.init?.headers).get("Authorization")).toBe("Bearer token-north")
+  })
+
   it("logs in through Identity and exposes working shell controls", async () => {
     const requests: string[] = []
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
@@ -56,8 +116,16 @@ describe("runnable frontend foundation", () => {
     const navigation = screen.getByRole("button", { name: "打开导航" })
     await user.click(navigation)
     expect(navigation).toHaveAttribute("aria-expanded", "true")
-    await user.click(screen.getByRole("button", { name: "用户菜单" }))
-    await user.click(screen.getByRole("button", { name: "退出登录" }))
+    const accountMenu = screen.getByRole("button", { name: "用户菜单" })
+    await user.click(accountMenu)
+    const securityItem = screen.getByRole("menuitem", { name: "账号安全" })
+    await waitFor(() => expect(securityItem).toHaveFocus())
+    await user.keyboard("{ArrowDown}")
+    expect(screen.getByRole("menuitem", { name: "退出登录" })).toHaveFocus()
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(accountMenu).toHaveFocus())
+    await user.click(accountMenu)
+    await user.click(screen.getByRole("menuitem", { name: "退出登录" }))
     await waitFor(() => expect(screen.getByRole("heading", { name: "登录 Domainry" })).toBeInTheDocument())
     expect(requests).toEqual(expect.arrayContaining(["/api/auth/refresh", "/api/auth/login", "/api/project/status", "/api/auth/logout"]))
   })

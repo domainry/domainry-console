@@ -8,7 +8,7 @@ require (
 	github.com/domainry/domainry-connectors v0.1.37
 	github.com/domainry/domainry-delivery v0.1.97
 	github.com/domainry/domainry-foundation v0.2.40
-	github.com/domainry/domainry-identity v0.2.110
+	github.com/domainry/domainry-identity v0.2.111
 	github.com/domainry/domainry-identity-sdk v0.1.54
 	github.com/domainry/domainry-integration v0.1.74
 	github.com/domainry/domainry-integration-sdk v0.1.33

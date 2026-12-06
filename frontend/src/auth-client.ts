@@ -12,11 +12,19 @@ export type IdentitySession = {
   roles?: IdentityRole[]
   permissions?: string[]
   must_change_password?: boolean
+  tenant_memberships?: IdentityTenantMembership[]
   user: IdentityUser & { id: string }
 }
 
 type IdentityUser = { user_id: string; name?: string; email?: string }
 export type IdentityRole = { role_id?: string; key: string; label?: string }
+export type IdentityTenantMembership = {
+  tenant_id: string
+  user_id: string
+  label: string
+  default_role?: string
+  role_keys?: string[]
+}
 type IdentitySessionResponse = Omit<IdentitySession, "user"> & { user: IdentityUser }
 
 export type IdentityProvider = {
@@ -41,6 +49,12 @@ export type IdentityProviderChallenge = {
 type AuthenticationChallenge = {
   status: "challenge_required"
   challenge?: IdentityProviderChallenge
+}
+
+type AuthenticationTenantSelection = {
+  status: "tenant_selection_required"
+  tenant_memberships?: IdentityTenantMembership[]
+  expires_at?: string
 }
 
 export type TOTPResult = {
@@ -79,6 +93,18 @@ export class IdentityChallengeRequired extends IdentityError {
     })
     this.name = "IdentityChallengeRequired"
     this.challenge = challenge
+  }
+}
+
+export class IdentityTenantSelectionRequired extends Error {
+  readonly memberships: IdentityTenantMembership[]
+  readonly expiresAt: string
+
+  constructor(memberships: IdentityTenantMembership[], expiresAt: string) {
+    super("请选择要进入的企业")
+    this.name = "IdentityTenantSelectionRequired"
+    this.memberships = memberships
+    this.expiresAt = expiresAt
   }
 }
 
@@ -131,6 +157,22 @@ function identitySessionFromResponse(payload: unknown): IdentitySession {
       })
     }
     throw new IdentityChallengeRequired(challenge)
+  }
+  const selection = payload as AuthenticationTenantSelection
+  if (selection?.status === "tenant_selection_required") {
+    const memberships = selection.tenant_memberships?.filter((membership) => (
+      typeof membership.tenant_id === "string" && membership.tenant_id.trim() !== "" &&
+      typeof membership.user_id === "string" && membership.user_id.trim() !== "" &&
+      typeof membership.label === "string" && membership.label.trim() !== ""
+    )) ?? []
+    if (!memberships.length || !selection.expires_at) {
+      throw new IdentityError(502, {
+        code: "identity.tenant_selection_response_invalid",
+        message: "身份服务返回了无效企业候选",
+        request_id: "",
+      })
+    }
+    throw new IdentityTenantSelectionRequired(memberships, selection.expires_at)
   }
   const raw = payload as IdentitySessionResponse
   if (!raw?.user) return raw as IdentitySession
@@ -208,6 +250,15 @@ export const authClient = {
   },
   refresh() {
     return identityRequest("refresh", { method: "POST", body: "{}" })
+  },
+  selectTenant(tenantID: string, session?: IdentitySession) {
+    const headers: Record<string, string> = {}
+    if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`
+    return identityRequest("session/tenant", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ tenant_id: tenantID }),
+    })
   },
   changePassword(session: IdentitySession, currentPassword: string, newPassword: string) {
     const requestID = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}`

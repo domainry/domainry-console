@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react"
+import { Building2, ChevronDown } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,9 +9,11 @@ import {
   authClient,
   IdentityChallengeRequired,
   IdentityError,
+  IdentityTenantSelectionRequired,
   type IdentityProvider,
   type IdentityProviderChallenge,
   type IdentitySession,
+  type IdentityTenantMembership,
 } from "./auth-client"
 import { EnterpriseShell } from "./EnterpriseShell"
 import { projectClient, type IntegrationOAuthAuthorizationSession } from "./project-client"
@@ -90,14 +93,17 @@ function completeOAuthCallback(payload: OAuthCallbackPayload) {
 type AuthState =
   | { kind: "loading" }
   | { kind: "anonymous"; message?: string }
+  | { kind: "tenant-selection"; memberships: IdentityTenantMembership[]; expiresAt: string }
   | { kind: "authenticated"; session: IdentitySession }
 
 function LoginPage({
   initialMessage,
   onAuthenticated,
+  onTenantSelection,
 }: {
   initialMessage?: string
   onAuthenticated: (session: IdentitySession) => void
+  onTenantSelection: (selection: IdentityTenantSelectionRequired) => void
 }) {
   const [login, setLogin] = useState("")
   const [password, setPassword] = useState("")
@@ -133,6 +139,8 @@ function LoginPage({
       if (cause instanceof IdentityChallengeRequired) {
         setChallenge(cause.challenge)
         setVerificationCode("")
+      } else if (cause instanceof IdentityTenantSelectionRequired) {
+        onTenantSelection(cause)
       } else {
         setError(cause instanceof Error ? cause.message : "登录失败，请稍后重试")
       }
@@ -153,7 +161,8 @@ function LoginPage({
       onAuthenticated(await authClient.verifyProvider(challenge.provider, challenge.state, verificationCode.trim()))
     } catch (cause) {
       if (cause instanceof IdentityChallengeRequired) setChallenge(cause.challenge)
-      setError(cause instanceof Error ? cause.message : "身份验证失败，请重新输入验证码")
+      else if (cause instanceof IdentityTenantSelectionRequired) onTenantSelection(cause)
+      else setError(cause instanceof Error ? cause.message : "身份验证失败，请重新输入验证码")
     } finally {
       setSubmitting(false)
     }
@@ -233,6 +242,66 @@ function LoginPage({
             </Button>)}
           </div>}
         </form>
+      </section>
+    </main>
+  )
+}
+
+function TenantSelectionPage({
+  memberships,
+  expiresAt,
+  onAuthenticated,
+}: {
+  memberships: IdentityTenantMembership[]
+  expiresAt: string
+  onAuthenticated: (session: IdentitySession) => void
+}) {
+  const [submitting, setSubmitting] = useState("")
+  const [error, setError] = useState("")
+
+  async function selectTenant(membership: IdentityTenantMembership) {
+    setSubmitting(membership.tenant_id)
+    setError("")
+    try {
+      onAuthenticated(await authClient.selectTenant(membership.tenant_id))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "无法进入所选企业")
+      setSubmitting("")
+    }
+  }
+
+  return (
+    <main className="login-page">
+      <aside className="login-story" aria-label="企业选择说明">
+        <span className="product-mark" aria-hidden="true">D</span>
+        <p className="eyebrow">Domainry Enterprise</p>
+        <h1>选择本次工作的企业。</h1>
+        <p>Identity 已完成主体认证；选择只会消费服务端 HttpOnly 一次性凭据，不会把跨企业权限交给浏览器。</p>
+      </aside>
+      <section className="login-panel" aria-labelledby="tenant-selection-title">
+        <div className="login-card tenant-selection-card">
+          <div>
+            <p className="eyebrow">企业上下文</p>
+            <h2 id="tenant-selection-title">选择企业</h2>
+            <p className="muted">进入后将获得该企业独立签发的 Session、角色与权限。</p>
+          </div>
+          {error && <p className="error-banner" role="alert">{error}</p>}
+          <div className="tenant-membership-list">
+            {memberships.map((membership) => (
+              <button
+                key={membership.tenant_id}
+                type="button"
+                disabled={Boolean(submitting)}
+                onClick={() => void selectTenant(membership)}
+              >
+                <span><Building2 /></span>
+                <div><strong>{membership.label}</strong><small>{tenantRoleSummary(membership)} · {membership.tenant_id}</small></div>
+                <ChevronDown />
+              </button>
+            ))}
+          </div>
+          <p className="muted tenant-selection-expiry">本次选择凭据将在 {new Date(expiresAt).toLocaleTimeString("zh-CN")} 过期。</p>
+        </div>
       </section>
     </main>
   )
@@ -362,7 +431,15 @@ function PasswordChangePage({
   )
 }
 
-function DeviceGate({ session, onLogout }: { session: IdentitySession; onLogout: () => Promise<void> }) {
+function DeviceGate({
+  session,
+  onSessionChanged,
+  onLogout,
+}: {
+  session: IdentitySession
+  onSessionChanged: (session: IdentitySession) => void
+  onLogout: () => Promise<void>
+}) {
   const [state, setState] = useState<{ kind: "loading" | "ready" | "error"; message?: string }>({ kind: "loading" })
   const [attempt, setAttempt] = useState(0)
 
@@ -375,7 +452,7 @@ function DeviceGate({ session, onLogout }: { session: IdentitySession; onLogout:
     return () => { active = false }
   }, [session, attempt])
 
-  if (state.kind === "ready") return <ConfirmationProvider><EnterpriseShell session={session} onLogout={onLogout} /></ConfirmationProvider>
+  if (state.kind === "ready") return <ConfirmationProvider><EnterpriseShell session={session} onSessionChanged={onSessionChanged} onLogout={onLogout} /></ConfirmationProvider>
   if (state.kind === "loading") return <main className="loading-screen" role="status">正在建立浏览器设备身份…</main>
   return <main className="login-page"><section className="login-panel"><div className="login-card"><div><p className="eyebrow">设备身份</p><h2>无法连接当前浏览器</h2><p className="muted">{state.message}</p></div><div className="form-actions"><Button onClick={() => setAttempt((value) => value + 1)}>重新登记</Button><Button variant="outline" onClick={() => void onLogout()}>退出登录</Button></div></div></section></main>
 }
@@ -413,6 +490,10 @@ export default function App() {
       .then((session) => { if (active) setAuth({ kind: "authenticated", session }) })
       .catch((error) => {
         if (!active) return
+        if (error instanceof IdentityTenantSelectionRequired) {
+          setAuth({ kind: "tenant-selection", memberships: error.memberships, expiresAt: error.expiresAt })
+          return
+        }
         const message = identityCallback
           ? error instanceof Error ? error.message : "企业登录回调失败"
           : error instanceof IdentityError && error.status >= 500 ? error.message : undefined
@@ -429,8 +510,12 @@ export default function App() {
       <LoginPage
         initialMessage={auth.message}
         onAuthenticated={(session) => setAuth({ kind: "authenticated", session })}
+        onTenantSelection={(selection) => setAuth({ kind: "tenant-selection", memberships: selection.memberships, expiresAt: selection.expiresAt })}
       />
     )
+  }
+  if (auth.kind === "tenant-selection") {
+    return <TenantSelectionPage memberships={auth.memberships} expiresAt={auth.expiresAt} onAuthenticated={(session) => setAuth({ kind: "authenticated", session })} />
   }
   if (auth.session.must_change_password) {
     return (
@@ -447,8 +532,17 @@ export default function App() {
   if (oauthCallback) {
     return <OAuthCallbackPage />
   }
-  return <DeviceGate session={auth.session} onLogout={async () => {
+  return <DeviceGate session={auth.session} onSessionChanged={(session) => setAuth({ kind: "authenticated", session })} onLogout={async () => {
     await authClient.logout(auth.session)
     setAuth({ kind: "anonymous" })
   }} />
+}
+
+function tenantRoleSummary(membership: IdentityTenantMembership) {
+  const roles = membership.role_keys?.map(tenantRoleLabel).filter(Boolean) ?? []
+  return roles.length ? roles.join("、") : membership.default_role ? tenantRoleLabel(membership.default_role) : "已授权成员"
+}
+
+function tenantRoleLabel(role: string) {
+  return ({ console_administrator: "企业管理员", administrator: "管理员", engineer: "工程师", support: "客服", sales: "销售", executive: "管理者" } as Record<string, string>)[role] ?? role
 }
