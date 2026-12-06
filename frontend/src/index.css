@@ -134,6 +134,8 @@
   .account-popover button svg { width: 16px; }
 
   .enterprise-content { width: 100%; max-width: 1540px; margin: 0 auto; padding: 30px 28px 56px; }
+  .enterprise-content-native { max-width: none; padding: 0; }
+  .enterprise-content-native .knowledge-workspace { height: calc(100dvh - 56px); }
   .workspace-page { min-width: 0; }
   .page-heading { display: flex; min-height: 76px; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
   .page-heading > div { max-width: 830px; }
@@ -268,42 +270,6 @@
   .monitor-error-list svg { width: 16px; }
   .monitor-error-list strong { color: #3f4650; font-size: 12px; }
   .monitor-error-list code { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-  .knowledge-boundary { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 20px; padding: 12px 14px; border: 1px solid #dbe3ef; border-radius: 8px; background: #f7f9fc; color: #3f4650; }
-  .knowledge-boundary > svg { width: 18px; flex: 0 0 auto; color: #2457d6; }
-  .knowledge-boundary > div { display: grid; gap: 3px; }
-  .knowledge-boundary strong { font-size: 12px; }
-  .knowledge-boundary span { color: #686e78; font-size: 11px; line-height: 1.55; }
-  .knowledge-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 560px; border-top: 1px solid #e2e5e9; border-bottom: 1px solid #e2e5e9; }
-  .knowledge-libraries { padding: 18px 14px 18px 0; border-right: 1px solid #e2e5e9; }
-  .knowledge-libraries > header { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 12px; }
-  .knowledge-libraries h2 { margin: 3px 0 0; font-size: 15px; }
-  .knowledge-libraries > header > span { color: #8a9099; font-size: 11px; }
-  .knowledge-libraries > div > button { display: grid; width: 100%; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 9px; min-height: 52px; margin-bottom: 3px; padding: 7px 8px; border: 0; border-radius: 7px; background: transparent; color: #3f4650; text-align: left; }
-  .knowledge-libraries > div > button:hover, .knowledge-libraries > div > button.is-active { background: #eef3ff; color: #2457d6; }
-  .knowledge-libraries > div > button > span { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 7px; background: #f0f2f5; }
-  .knowledge-libraries > div > button svg { width: 16px; }
-  .knowledge-libraries > div > button > div { display: grid; min-width: 0; }
-  .knowledge-libraries strong, .knowledge-libraries small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .knowledge-libraries strong { font-size: 12px; }
-  .knowledge-libraries small { margin-top: 3px; color: #8a9099; font-size: 10px; }
-  .knowledge-empty, .knowledge-detail-empty { display: grid; place-items: center; gap: 7px; min-height: 260px; color: #8a9099; text-align: center; }
-  .knowledge-empty svg, .knowledge-detail-empty svg { width: 24px; }
-  .knowledge-empty strong, .knowledge-detail-empty strong { color: #3f4650; font-size: 13px; }
-  .knowledge-empty span, .knowledge-detail-empty span { max-width: 240px; font-size: 11px; line-height: 1.5; }
-  .knowledge-detail { min-width: 0; padding: 20px 0 24px 24px; }
-  .knowledge-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-  .knowledge-detail-heading > div:first-child { min-width: 0; }
-  .knowledge-detail-heading h2 { margin: 3px 0 4px; font-size: 20px; }
-  .knowledge-detail-heading p:not(.page-eyebrow) { margin: 0; color: #686e78; font-size: 12px; }
-  .knowledge-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-  .knowledge-tags span { padding: 4px 7px; border-radius: 5px; background: #f0f2f5; color: #60656f; font-size: 10px; }
-  .knowledge-pages { margin-top: 26px; }
-  .knowledge-documents { margin-top: 26px; }
-  .knowledge-binding-target { display: grid; grid-template-columns: 70px minmax(0, 1fr); grid-column: 1 / -1; align-items: center; border-top: 1px solid #eef0f2; }
-  .knowledge-binding-target > * { min-height: 38px; display: flex; align-items: center; border-bottom: 1px solid #eef0f2; }
-  .knowledge-binding-target span { color: #8a9099; font-size: 11px; }
-  .knowledge-binding-target code { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-  .knowledge-binding-note { grid-column: 1 / -1; margin: 0; color: #686e78; font-size: 11px; line-height: 1.55; }
   .scheduler-command-target { display: grid; grid-template-columns: 70px minmax(0,1fr); grid-column: 1 / -1; align-items: center; border-top: 1px solid #eef0f2; }
   .scheduler-command-target > * { min-height: 38px; display: flex; align-items: center; border-bottom: 1px solid #eef0f2; }
   .scheduler-command-target span { color: #8a9099; font-size: 11px; }

@@ -1,4 +1,5 @@
 import { readHTTPErrorResponse, type HTTPErrorResponse } from "./http-error"
+import type { KnowledgeLibraryPage, KnowledgeTransport } from "@domainry/knowledge-ui"
 
 const API_ORIGIN = (import.meta.env.VITE_DOMAINRY_API_ORIGIN ?? "").replace(/\/$/, "")
 
@@ -9,14 +10,45 @@ type ProjectSession = {
 
 let projectSession: ProjectSession | null = null
 let projectDeviceID = ""
+let projectSessionRevision = 0
 
 export function setProjectSession(session: ProjectSession | null) {
   projectSession = session
+  projectSessionRevision += 1
   if (!session) projectDeviceID = ""
 }
 
 export function setProjectDeviceID(deviceID: string) {
   projectDeviceID = deviceID.trim()
+}
+
+function projectKnowledgePath(input: RequestInfo | URL) {
+  if (typeof input !== "string") throw new Error("Knowledge transport only accepts root-relative paths")
+  const url = new URL(input, window.location.origin)
+  if (url.origin !== window.location.origin || (url.pathname !== "/knowledge" && !url.pathname.startsWith("/knowledge/"))) {
+    throw new Error(`Knowledge transport rejected path: ${url.pathname}`)
+  }
+  return `${url.pathname}${url.search}`
+}
+
+export const projectKnowledgeTransport: KnowledgeTransport = {
+  fetch(input, init = {}) {
+    const session = projectSession
+    if (!session) throw new Error("Knowledge transport requires an authenticated project session")
+    const headers = new Headers(init.headers)
+    headers.set("Authorization", `Bearer ${session.accessToken}`)
+    headers.set("X-Tenant-ID", session.tenantId)
+    if (projectDeviceID) headers.set("X-Domainry-Device-ID", projectDeviceID)
+    return fetch(`${API_ORIGIN}${projectKnowledgePath(input)}`, {
+      ...init,
+      headers,
+      cache: "no-store",
+      credentials: "include",
+    })
+  },
+  scope() {
+    return projectSession ? `${projectSession.tenantId}:${projectSessionRevision}` : `signed-out:${projectSessionRevision}`
+  },
 }
 
 export class ProjectClientError extends Error {
@@ -277,90 +309,6 @@ export type MonitoringSnapshot = {
   }
   owners: MonitoringOwnerObservation[]
   collection_errors: Array<{ owner: string; code: string }>
-}
-
-export type KnowledgeLibrary = {
-  knowledge_configured?: boolean
-  documents_configured?: boolean
-  document_max_bytes?: number
-  document_index_max_bytes?: number
-  sources_manageable?: boolean
-  datasource_key?: string
-  id: string
-  kind: "shared" | string
-  name: string
-  description: string
-  owner_user_id: string
-  role: "reader" | "editor" | "manager" | string
-  archived: boolean
-  revision: number
-  created_at: string
-  updated_at: string
-}
-
-export type KnowledgePage = {
-  id: string
-  library_id: string
-  parent_page_id?: string
-  has_children: boolean
-  rank: string
-  title: string
-  content_type: string
-  state: "active" | "archived" | string
-  published_version?: number
-  projection_status?: string
-  access_mode: "inherit" | "restricted" | string
-  access_revision: number
-  access_status: string
-  revision: number
-  created_by_user_id: string
-  updated_by_user_id: string
-  created_at: string
-  updated_at: string
-}
-
-export type KnowledgeDatasourceChoice = {
-  key: string
-  name: string
-  description?: string
-  available: boolean
-}
-
-export type KnowledgeLibrarySources = {
-  library_id: string
-  revision: number
-  current_key?: string
-  status: "unbound" | "connected" | "unavailable" | "host_managed" | string
-  items: KnowledgeDatasourceChoice[]
-  next_after?: string
-  complete: boolean
-  can_bind: boolean
-}
-
-export type KnowledgeDocument = {
-  id: string
-  library_id: string
-  projection_kind: "file" | "page" | string
-  origin_page_id?: string
-  origin_page_version?: number
-  filename: string
-  content_type: string
-  bytes: number
-  sha256: string
-  content_version: number
-  index_generation: number
-  reindexing?: boolean
-  created_by_user_id: string
-  state: string
-  processing_stage: string
-  security_status: string
-  security_scanner?: string
-  security_report_sha256?: string
-  index_status?: string
-  error_code?: string
-  revision: number
-  created_at: string
-  updated_at: string
 }
 
 export type LifecycleRetentionPolicy = {
@@ -1437,32 +1385,6 @@ export const projectClient = {
   monitoring: {
     snapshot: () => projectRequest<MonitoringSnapshot>("/api/monitoring/v2/snapshot"),
   },
-  knowledge: {
-    libraries: () => projectRequest<{ items: KnowledgeLibrary[]; next_after?: string; complete: boolean }>("/api/knowledge/libraries?limit=100"),
-    createLibrary: (input: { name: string; description: string }) => projectRequest<KnowledgeLibrary>("/api/knowledge/libraries", {
-      method: "POST",
-      body: JSON.stringify({ client_id: `console-library-${crypto.randomUUID()}`, kind: "shared", ...input }),
-    }),
-    archiveLibrary: (library: KnowledgeLibrary) => projectRequest<KnowledgeLibrary>(`/api/knowledge/libraries/${encodeURIComponent(library.id)}/archive`, {
-      method: "POST",
-      body: JSON.stringify({ expected_revision: library.revision }),
-    }),
-    restoreLibrary: (library: KnowledgeLibrary) => projectRequest<KnowledgeLibrary>(`/api/knowledge/libraries/${encodeURIComponent(library.id)}/restore`, {
-      method: "POST",
-      body: JSON.stringify({ expected_revision: library.revision }),
-    }),
-    pages: (libraryID: string) => projectRequest<{ items: KnowledgePage[]; next_after?: string; complete: boolean }>(`/api/knowledge/libraries/${encodeURIComponent(libraryID)}/pages?limit=100&include_archived=true`),
-    createPage: (libraryID: string, input: { title: string; content_type: string; parent_page_id?: string }) => projectRequest<{ page: KnowledgePage }>(`/api/knowledge/libraries/${encodeURIComponent(libraryID)}/pages`, {
-      method: "POST",
-      body: JSON.stringify({ client_id: `console-page-${crypto.randomUUID()}`, ...input }),
-    }),
-    sources: (libraryID: string) => projectRequest<KnowledgeLibrarySources>(`/api/knowledge/libraries/${encodeURIComponent(libraryID)}/sources?limit=100`),
-    bindSource: (libraryID: string, datasourceKey: string, expectedRevision: number) => projectRequest<KnowledgeLibrary>(`/api/knowledge/libraries/${encodeURIComponent(libraryID)}/source`, {
-      method: "PUT",
-      body: JSON.stringify({ datasource_key: datasourceKey, expected_revision: expectedRevision }),
-    }),
-    documents: (libraryID: string) => projectRequest<{ items: KnowledgeDocument[]; next_after?: string; complete: boolean }>(`/api/knowledge/libraries/${encodeURIComponent(libraryID)}/documents?limit=100`),
-  },
   lifecycle: {
     metrics: () => projectRequest<LifecycleMetrics>("/api/lifecycle/metrics"),
     policies: () => projectRequest<{ items: LifecyclePolicyVersion[]; count: number }>("/api/lifecycle/policies"),
@@ -1945,7 +1867,7 @@ export async function searchEnterpriseAssets(query: string, accessibleRoutes: st
   if (routes.has("environments")) searches.push(projectClient.code.environments.list().then((page) => page.items.map((item) => assetResult({
     id: item.environmentId, kind: "环境", label: item.displayName, description: `${item.repositoryBindingId} · ${item.organizationId}`, source_owner: "domainry-code-control", route: "environments", status: item.status,
   }))))
-  if (routes.has("knowledge")) searches.push(projectClient.knowledge.libraries().then((page) => page.items.map((item) => assetResult({
+  if (routes.has("knowledge")) searches.push(projectRequest<KnowledgeLibraryPage>("/knowledge/libraries?limit=40").then((page) => page.items.map((item) => assetResult({
     id: item.id, kind: "知识库", label: item.name, description: item.description, source_owner: "domainry-knowledge", route: "knowledge", status: item.archived ? "archived" : "active",
   }))))
   if (routes.has("integrations")) searches.push(searchIntegrationAssets())

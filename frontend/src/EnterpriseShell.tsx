@@ -329,7 +329,7 @@ export function EnterpriseShell({
             </div>
           </div>
         </header>
-        <main className="enterprise-content">{renderPage(route, session, navigate, items.some((item) => item.key === route))}</main>
+        <main className={`enterprise-content${route === "knowledge" ? " enterprise-content-native" : ""}`}>{renderPage(route, session, navigate, items.some((item) => item.key === route))}</main>
       </div>
 
       <nav className="mobile-taskbar" aria-label="移动端快捷导航">
