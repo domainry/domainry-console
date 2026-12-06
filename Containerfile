@@ -7,9 +7,14 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM golang:1.26-alpine AS backend-build
+RUN apk add --no-cache git
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=secret,id=github_token,required=true \
+    github_token="$(cat /run/secrets/github_token)" \
+    && git config --global url."https://x-access-token:${github_token}@github.com/".insteadOf "https://github.com/" \
+    && GOPRIVATE=github.com/domainry/* go mod download \
+    && rm -f "${HOME}/.gitconfig"
 COPY backend/ ./backend/
 ARG DOMAINRY_CONSOLE_VERSION=development
 RUN GOWORK=off CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags "-s -w -X main.version=${DOMAINRY_CONSOLE_VERSION}" -o /out/domainry-console ./backend/cmd/console
