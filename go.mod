@@ -18,7 +18,7 @@ require (
 	github.com/domainry/domainry-notification v0.1.51
 	github.com/domainry/domainry-notification-sdk v0.1.29
 	github.com/domainry/domainry-report v0.1.52
-	github.com/domainry/domainry-runtime v0.1.368
+	github.com/domainry/domainry-runtime v0.1.370
 	github.com/domainry/domainry-scheduler v0.1.58
 )
 
@@ -56,7 +56,7 @@ require (
 	github.com/domainry/domainry-audit-sdk v0.1.25 // indirect
 	github.com/domainry/domainry-data-exchange-sdk v0.3.24 // indirect
 	github.com/domainry/domainry-knowledge-sdk v0.1.49 // indirect
-	github.com/domainry/domainry-lifecycle-sdk v0.1.35 // indirect
+	github.com/domainry/domainry-lifecycle-sdk v0.1.36 // indirect
 	github.com/domainry/domainry-metadata-sdk v0.1.22 // indirect
 	github.com/domainry/domainry-monitoring-sdk v0.2.9 // indirect
 	github.com/domainry/domainry-orm v0.1.36 // indirect

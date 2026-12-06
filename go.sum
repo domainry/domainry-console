@@ -113,8 +113,8 @@ github.com/domainry/domainry-knowledge-sdk v0.1.49 h1:H2aD8oj71VJlJUtDEItBROFcIP
 github.com/domainry/domainry-knowledge-sdk v0.1.49/go.mod h1:qxF/MGpQ0t7wakxFbfifyZfuMHQcL2UmZS3KFGHE4Mg=
 github.com/domainry/domainry-lifecycle v0.1.50 h1:5ozcb/tyINrKfDloVAOKASy6j9GfNsQvQM720DII78w=
 github.com/domainry/domainry-lifecycle v0.1.50/go.mod h1:oBTZL16uWL2CCcR8whrk0YvPQvLuKIFX07VTaxGFXOo=
-github.com/domainry/domainry-lifecycle-sdk v0.1.35 h1:nF+w5xgqGaogrj79nnGEpikDPtsXahJzK+Bp8X7bDw8=
-github.com/domainry/domainry-lifecycle-sdk v0.1.35/go.mod h1:BZWhQsRZdeokrGPP9R8aHp1ojwG6uOfaeByv1xL2DCQ=
+github.com/domainry/domainry-lifecycle-sdk v0.1.36 h1:NmZ4M7Qexxyjf/DiYM+k6fKo7fD4gUFtLa/+NLArYjA=
+github.com/domainry/domainry-lifecycle-sdk v0.1.36/go.mod h1:uH9glvDJbZYhmUU9xRxM3J6ujN66OZNmV/JLaxjq7RE=
 github.com/domainry/domainry-metadata v0.1.45 h1:SNHYsd0Zyx1D7Wglo+LuMs46RcU12saReNiYEfKgsc0=
 github.com/domainry/domainry-metadata v0.1.45/go.mod h1:18HXGMhyy7lAQqTPpZynbNNQe6uS7lkdUoR0TlI4ZI4=
 github.com/domainry/domainry-metadata-sdk v0.1.22 h1:M6CK9MQawD5doPcKhJQn8GunrzJ612v+1NllcZSl0m0=
@@ -137,6 +137,8 @@ github.com/domainry/domainry-runtime v0.1.367 h1:ueCE0fk9tvsksZvR2VgDArbGwXv1Yj8
 github.com/domainry/domainry-runtime v0.1.367/go.mod h1:h7rXz/YzyrkDZ+AyH3NYxDUQ6qoblDTcE8JUmhIVdMc=
 github.com/domainry/domainry-runtime v0.1.368 h1:cDyDK19yEj6B1flCHVb0zvDzaN3qsLmpKl6TK+htPLo=
 github.com/domainry/domainry-runtime v0.1.368/go.mod h1:h7rXz/YzyrkDZ+AyH3NYxDUQ6qoblDTcE8JUmhIVdMc=
+github.com/domainry/domainry-runtime v0.1.370 h1:PHVcTAHXAGMn8iLkuPP63gOKhg4oytsG4wh56X8al98=
+github.com/domainry/domainry-runtime v0.1.370/go.mod h1:e/SImFa+dW7O1P+iCbYmoT+UW5zXHTxnaemYSxFE7Ts=
 github.com/domainry/domainry-scheduler v0.1.58 h1:41zadWNVuTiG7dsei0S+21DcIaHFhTU41MTvoWHYTes=
 github.com/domainry/domainry-scheduler v0.1.58/go.mod h1:WHBpv2zRdNsgp98h2ErEJNgukL41NeQpNveBzvCQs2M=
 github.com/domainry/domainry-scheduler-sdk v0.1.31 h1:wBRTFtL1xpFlDKMHhePjWAf5dq/icLNEnZ1Fbwmur9w=
