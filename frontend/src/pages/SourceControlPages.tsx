@@ -38,7 +38,7 @@ type ManagedDescriptor = {
 const modelDescriptor: ManagedDescriptor = {
   title: "模型管理",
   noun: "模型",
-  description: "维护企业允许使用的模型、能力、成本和 Secret Reference。这里只做控制面，不从浏览器调用 Provider。",
+  description: "维护企业允许使用的模型、能力、成本和可选 Secret Reference。Codex 编程环境使用 ChatGPT 登录，不需要模型 API Key。",
   sourceOwner: "domainry-model",
   id: (record) => (record as ModelEntry).model_id,
   fields: [
@@ -47,7 +47,7 @@ const modelDescriptor: ManagedDescriptor = {
     { key: "provider", label: "模型 Provider", required: true },
     { key: "provider_model", label: "模型 Provider 内的模型名", required: true },
     { key: "protocol", label: "协议", type: "select", required: true, options: [{ value: "openai", label: "OpenAI compatible" }, { value: "anthropic", label: "Anthropic" }, { value: "google", label: "Google" }] },
-    { key: "credential_secret_id", label: "凭据 Secret ID", required: true },
+    { key: "credential_secret_id", label: "凭据 Secret ID", help: "Codex 编程环境留空；只有需要 API 凭证的其他 Agent 才填写。" },
     { key: "context_window", label: "上下文窗口", type: "number", required: true },
     { key: "max_output_tokens", label: "最大输出 Token", type: "number", required: true },
     { key: "input_micros_per_million", label: "百万输入 Token 成本", type: "number", required: true },
@@ -61,7 +61,7 @@ const modelDescriptor: ManagedDescriptor = {
     return {
       key: model?.key ?? "", display_name: model?.display_name ?? "", provider: model?.provider ?? "",
       provider_model: model?.provider_model ?? "", protocol: model?.protocol ?? "openai",
-      credential_secret_id: model?.credential.secret_id ?? "", context_window: model?.context_window ?? 128000,
+      credential_secret_id: model?.credential?.secret_id ?? "", context_window: model?.context_window ?? 128000,
       max_output_tokens: model?.max_output_tokens ?? 8192,
       input_micros_per_million: model?.input_micros_per_million ?? 0,
       output_micros_per_million: model?.output_micros_per_million ?? 0,
@@ -84,7 +84,7 @@ const modelDescriptor: ManagedDescriptor = {
   columns: [
     { label: "模型", value: (record) => (record as ModelEntry).display_name },
     { label: "模型 Provider", value: (record) => `${(record as ModelEntry).provider} / ${(record as ModelEntry).provider_model}`, mono: true },
-    { label: "Secret Reference", value: (record) => (record as ModelEntry).credential.secret_id, mono: true },
+    { label: "Secret Reference", value: (record) => (record as ModelEntry).credential?.secret_id ?? "ChatGPT 登录", mono: true },
     { label: "上下文", value: (record) => number((record as ModelEntry).context_window) },
     { label: "状态", value: (record) => record.status, status: true },
   ],

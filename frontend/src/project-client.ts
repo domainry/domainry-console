@@ -1020,7 +1020,7 @@ export type ModelEntry = {
   provider: string
   provider_model: string
   protocol: string
-  credential: { secret_id: string }
+  credential?: { secret_id: string }
   capabilities: { tools: boolean; vision: boolean; reasoning: boolean }
   context_window: number
   max_output_tokens: number
