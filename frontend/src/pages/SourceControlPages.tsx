@@ -208,7 +208,7 @@ export function ModelsPage({ canWrite }: { canWrite: boolean }) {
     <button type="button" className={section === "catalog" ? "is-active" : ""} onClick={() => setSection("catalog")}>模型目录</button>
     <button type="button" className={section === "policies" ? "is-active" : ""} onClick={() => setSection("policies")}>模型白名单</button>
   </nav>
-  return <ManagedPage descriptor={section === "catalog" ? modelDescriptor : modelPolicyDescriptor} canWrite={canWrite} navigation={navigation} />
+  return <ManagedPage key={section} descriptor={section === "catalog" ? modelDescriptor : modelPolicyDescriptor} canWrite={canWrite} navigation={navigation} />
 }
 
 export function BudgetsPage({ canWrite }: { canWrite: boolean }) {
