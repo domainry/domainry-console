@@ -446,7 +446,8 @@ function canWriteResource(session: IdentitySession, resourceKey: string) {
 
 function canAdministerResource(session: IdentitySession, resourceKey: string) {
   const objectKey = ({ devices: "device_registration", "role-modules": "role_module_release", "client-policies": "client_policy", "enterprise-settings": "enterprise_setting", "asset-bindings": "asset_binding", "code-message-bindings": "code_message_binding" } as Record<string, string>)[resourceKey]
-  return (session.permissions ?? []).some((permission) => permission === `${objectKey}.update;all`)
+  const isConsoleAdministrator = (session.roles ?? []).some((role) => role.key === "console_administrator")
+  return isConsoleAdministrator && permissionKeys(session).includes(`${objectKey}.update`)
 }
 
 function roleLabel(role: string) {
