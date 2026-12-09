@@ -15,8 +15,5 @@ exec env \
   KNOWLEDGE_STORAGE_PATH="${KNOWLEDGE_STORAGE_PATH:-$project_root/data/knowledge-storage}" \
   AUTH_DEFAULT_PASSWORD='Domainry!123' \
   AUTH_INITIAL_CREDENTIAL_ROTATION_REQUIRED=false \
-  DOMAINRY_MODEL_TOKEN_FILE="${DOMAINRY_MODEL_TOKEN_FILE:-$project_root/config/tokens/model.token}" \
-  DOMAINRY_USAGE_TOKEN_FILE="${DOMAINRY_USAGE_TOKEN_FILE:-$project_root/config/tokens/usage.token}" \
-  DOMAINRY_SECRET_TOKEN_FILE="${DOMAINRY_SECRET_TOKEN_FILE:-$project_root/config/tokens/secret.token}" \
-  "$product_root/bin/domainry-console"
+  "$product_root/bin/praxis-console"
 

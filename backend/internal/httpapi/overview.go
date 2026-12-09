@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -29,7 +28,7 @@ type overviewSource struct {
 
 func (application *handler) status(response http.ResponseWriter, _ *http.Request) {
 	writeJSON(response, http.StatusOK, map[string]any{
-		"project_key": "domainry_console", "project_name": "Domainry Console", "status": "ready",
+		"project_key": "domainry_console", "project_name": "Praxis Console", "status": "ready",
 	})
 }
 
@@ -46,7 +45,7 @@ func (application *handler) overview(response http.ResponseWriter, request *http
 			writeEngineError(response, request, err)
 			return
 		}
-		counts[resource] = overviewMetric{Value: page.Total, SourceOwner: "domainry-console", Status: "ready"}
+		counts[resource] = overviewMetric{Value: page.Total, SourceOwner: "praxis-console", Status: "ready"}
 	}
 	activeDevices := 0
 	for _, trust := range []string{"registered", "trusted"} {
@@ -57,7 +56,7 @@ func (application *handler) overview(response http.ResponseWriter, request *http
 		}
 		activeDevices += page.Total
 	}
-	counts["devices"] = overviewMetric{Value: activeDevices, SourceOwner: "domainry-console", Status: "ready"}
+	counts["devices"] = overviewMetric{Value: activeDevices, SourceOwner: "praxis-console", Status: "ready"}
 
 	requests := []struct {
 		key   string
@@ -66,9 +65,6 @@ func (application *handler) overview(response http.ResponseWriter, request *http
 	}{
 		{key: "organizations", owner: "domainry-identity", path: "/api/identity/organization-units"},
 		{key: "members", owner: "domainry-identity", path: "/api/identity/users"},
-		{key: "environments", owner: "domainry-code-control", path: "/api/code/v1/environments?tenantId=" + url.QueryEscape(principal.TenantID)},
-		{key: "sessions", owner: "domainry-code-control", path: "/api/code/v1/session-index?tenantId=" + url.QueryEscape(principal.TenantID)},
-		{key: "budgets", owner: "domainry-usage", path: "/api/sources/usage/budgets"},
 	}
 	var wait sync.WaitGroup
 	var lock sync.Mutex
@@ -89,15 +85,6 @@ func (application *handler) overview(response http.ResponseWriter, request *http
 	wait.Add(1)
 	go func() {
 		defer wait.Done()
-		client, configured := application.sources["guard"]
-		value, status := overviewGuardFindingCount(request, client, configured, principal.TenantID)
-		lock.Lock()
-		counts["risks"] = overviewMetric{Value: value, SourceOwner: "domainry-guard", Status: status}
-		lock.Unlock()
-	}()
-	wait.Add(1)
-	go func() {
-		defer wait.Done()
 		value, status := overviewMonitoringIssueCount(request)
 		lock.Lock()
 		counts["health_issues"] = overviewMetric{Value: value, SourceOwner: "domainry-monitoring", Status: status}
@@ -108,12 +95,9 @@ func (application *handler) overview(response http.ResponseWriter, request *http
 	sources := []overviewSource{
 		{Key: "organizations", SourceOwner: "domainry-identity", Status: counts["organizations"].Status},
 		{Key: "members", SourceOwner: "domainry-identity", Status: counts["members"].Status},
-		{Key: "environments", SourceOwner: "domainry-code-control", Status: counts["environments"].Status},
-		{Key: "sessions", SourceOwner: "domainry-code-control", Status: counts["sessions"].Status},
-		{Key: "models", SourceOwner: "domainry-model", Status: sourceStatus(application.sources, "model")},
-		{Key: "usage", SourceOwner: "domainry-usage", Status: counts["budgets"].Status},
-		{Key: "secrets", SourceOwner: "domainry-secret", Status: sourceStatus(application.sources, "secret")},
-		{Key: "risks", SourceOwner: "domainry-guard", Status: counts["risks"].Status},
+		{Key: "models", SourceOwner: "praxis-llm-gateway", Status: "not_connected"},
+		{Key: "secrets", SourceOwner: "praxis-secret", Status: "not_connected"},
+		{Key: "risks", SourceOwner: "praxis-llm-guard", Status: "not_connected"},
 		{Key: "health_issues", SourceOwner: "domainry-monitoring", Status: counts["health_issues"].Status},
 	}
 	writeJSON(response, http.StatusOK, map[string]any{"counts": counts, "external_sources": sources})
@@ -164,46 +148,6 @@ func overviewMonitoringIssueCount(original *http.Request) (int, string) {
 	return issues, "ready"
 }
 
-func overviewGuardFindingCount(original *http.Request, client sourceClient, configured bool, tenantID string) (int, string) {
-	if !configured || client.endpoint == "" {
-		return 0, "not_connected"
-	}
-	token, err := client.token()
-	if err != nil {
-		return 0, "unavailable"
-	}
-	query := url.Values{
-		"tenant_id": []string{tenantID},
-		"status":    []string{"pending"},
-		"limit":     []string{"1"},
-	}
-	request, err := http.NewRequestWithContext(original.Context(), http.MethodGet, client.endpoint+"/v1/security-findings?"+query.Encode(), nil)
-	if err != nil {
-		return 0, "unavailable"
-	}
-	request.Header.Set("Authorization", "Bearer "+token)
-	request.Header.Set("Accept", "application/json")
-	result, err := client.http.Do(request)
-	if err != nil {
-		return 0, "unavailable"
-	}
-	defer result.Body.Close()
-	if result.StatusCode < 200 || result.StatusCode >= 300 {
-		return 0, "unavailable"
-	}
-	content, err := io.ReadAll(io.LimitReader(result.Body, 4<<20))
-	if err != nil {
-		return 0, "unavailable"
-	}
-	var payload struct {
-		Total *int `json:"total"`
-	}
-	if err := json.Unmarshal(content, &payload); err != nil || payload.Total == nil || *payload.Total < 0 {
-		return 0, "unavailable"
-	}
-	return *payload.Total, "ready"
-}
-
 func overviewSourceCount(original *http.Request, path string) (int, bool) {
 	endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("DOMAINRY_CONSOLE_INTERNAL_ENDPOINT")), "/")
 	if endpoint == "" {
@@ -252,12 +196,4 @@ func countOverviewPayload(value any) (int, error) {
 		}
 	}
 	return 0, fmt.Errorf("overview source returned an unsupported count payload")
-}
-
-func sourceStatus(sources map[string]sourceClient, key string) string {
-	client, ok := sources[key]
-	if !ok || client.endpoint == "" {
-		return "not_connected"
-	}
-	return "configured"
 }

@@ -1,9 +1,9 @@
 import type { IdentitySession } from "./auth-client"
 import { projectClient, setProjectDeviceID, type ConsoleRecord } from "./project-client"
 
-const DATABASE_NAME = "domainry-console-device"
+const DATABASE_NAME = "praxis-console-device"
 const STORE_NAME = "identities"
-const REGISTRATION_CONTEXT = "domainry-console-device-registration-v1"
+const REGISTRATION_CONTEXT = "praxis-console-device-registration-v1"
 
 type StoredIdentity = {
   installationId: string

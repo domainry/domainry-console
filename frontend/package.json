@@ -1,5 +1,5 @@
 {
-  "name": "domainry-console-frontend",
+  "name": "praxis-console-frontend",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -9,11 +9,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:runtime": "vitest run src/App.runtime.test.tsx",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/verify-production.mjs",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
-    "@domainry/knowledge-ui": "https://github.com/domainry/domainry-knowledge/releases/download/v0.1.127/domainry-knowledge-ui-0.1.0.tgz",
     "@radix-ui/react-slot": "1.5.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",

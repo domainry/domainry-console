@@ -11,27 +11,19 @@ import {
   type MonitoringQueue,
   type MonitoringSLO,
   type MonitoringSnapshot,
-  type UsageAnalytics,
 } from "@/project-client"
 
-export function AnalyticsPage({ onNavigate }: { onNavigate: (key: string) => void }) {
+export function AnalyticsPage() {
   const [snapshot, setSnapshot] = useState<MonitoringSnapshot | null>(null)
-  const [usage, setUsage] = useState<UsageAnalytics | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
 
   function load() {
     setLoading(true)
     setError(null)
-    void Promise.allSettled([projectClient.monitoring.snapshot(), projectClient.usageAnalytics()])
-      .then(([monitoringResult, usageResult]) => {
-        const failures: unknown[] = []
-        if (monitoringResult.status === "fulfilled") setSnapshot(monitoringResult.value)
-        else failures.push(monitoringResult.reason ?? new Error("无法读取运行观测"))
-        if (usageResult.status === "fulfilled") setUsage(usageResult.value)
-        else failures.push(usageResult.reason ?? new Error("无法读取用量分析"))
-        setError(failures[0] ?? null)
-      })
+    void projectClient.monitoring.snapshot()
+      .then(setSnapshot)
+      .catch(setError)
       .finally(() => setLoading(false))
   }
 
@@ -43,12 +35,10 @@ export function AnalyticsPage({ onNavigate }: { onNavigate: (key: string) => voi
   const drillTo = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "start" })
 
   return <div className="workspace-page analytics-page">
-    <header className="page-heading"><div><p className="page-eyebrow">Enterprise Evidence</p><h1>数据分析</h1><p>业务指标由 Report 查询已发布的数据集；运行健康直接展示 Monitoring 的类型化 Owner 观测，不在浏览器拼接指标。</p></div><Button variant="outline" onClick={load} disabled={loading}><RefreshCw />刷新观测</Button></header>
-    <div className="owner-strip"><span><Check />权威数据源</span><code>domainry-usage · domainry-monitoring</code><span className="owner-status">Source-owned Analytics · Observation v2</span></div>
-    <div className="analytics-boundary"><BarChart3 /><div><strong>组织活跃度与 Agent 效率仍等待 Source Owner 数据集</strong><span>模型用量与成本直接读取 Usage 的分析契约，环境容量与失败证据读取 Monitoring；Console 不会把浏览器聚合或占位数字伪装成 Report。</span></div></div>
+    <header className="page-heading"><div><p className="page-eyebrow">Enterprise Evidence</p><h1>运行观测</h1><p>运行健康直接展示 Monitoring 的类型化 Owner 观测，不在浏览器拼接指标或复制其他 Source Owner 的业务数据。</p></div><Button variant="outline" onClick={load} disabled={loading}><RefreshCw />刷新观测</Button></header>
+    <div className="owner-strip"><span><Check />权威数据源</span><code>domainry-monitoring</code><span className="owner-status">Observation v2</span></div>
+    <div className="analytics-boundary"><BarChart3 /><div><strong>这里只展示 Monitoring 发布的运行证据</strong><span>Usage、Model 和其他业务分析由各自模块呈现；Console 不会把浏览器聚合或占位数字伪装成权威事实。</span></div></div>
     {error != null && <FailureNotice cause={error} action={load} actionLabel="重试" />}
-
-    <UsageEvidence value={usage} loading={loading} onNavigate={onNavigate} />
 
     <section className="catalog-section analytics-summary" id="monitoring-summary"><header><div><p className="page-eyebrow">Runtime Health</p><h2>运行观测摘要</h2><p>{snapshot ? `Runtime ${snapshot.runtime_id} · 观测于 ${formatDate(snapshot.observed_at)}` : "从组合式 Monitoring 模块读取当前 Runtime 与各 Module 的权威快照。"}</p></div></header>
       <div className="metric-grid analytics-metrics">
@@ -68,21 +58,6 @@ export function AnalyticsPage({ onNavigate }: { onNavigate: (key: string) => voi
 
     {!!snapshot?.collection_errors.length && <section className="catalog-section" id="monitoring-collection-errors"><header><div><p className="page-eyebrow">Collection Evidence</p><h2>采集错误</h2><p>缺测保留 Owner 和原因码，不转换成健康或零值。</p></div></header><div className="monitor-error-list">{snapshot.collection_errors.map((problem) => <div key={`${problem.owner}:${problem.code}`}><AlertCircle /><strong>{problem.owner}</strong><code>{problem.code}</code></div>)}</div></section>}
   </div>
-}
-
-function UsageEvidence({ value, loading, onNavigate }: { value: UsageAnalytics | null; loading: boolean; onNavigate: (key: string) => void }) {
-  const maximumDaily = Math.max(1, ...(value?.daily.map((item) => item.cost_micros) ?? []))
-  const allocations = value?.allocations.filter((item) => item.dimension === "model" || item.dimension === "organization").sort((left, right) => right.cost_micros - left.cost_micros).slice(0, 10) ?? []
-  return <section className="catalog-section analytics-usage"><header><div><p className="page-eyebrow">Model Usage & Cost</p><h2>模型用量与成本</h2><p>{value ? `账期 ${formatDate(value.period_start)} 至 ${formatDate(value.period_end)} · 截止 ${formatDate(value.as_of)}` : "直接读取 Usage 不可变账本的 source-owned Analytics。"}</p></div><button className="analytics-drilldown" onClick={() => onNavigate("usage")}>查看用量账本</button></header>
-    <div className="metric-grid analytics-metrics">
-      <Metric label="模型调用" value={loading ? "…" : number(value?.totals.event_count)} note="不可变用量事件" sourceOwner="domainry-usage" disabled={loading} onClick={() => onNavigate("usage")} />
-      <Metric label="输入 Token" value={loading ? "…" : number(value?.totals.input_tokens)} note="已结算事实" sourceOwner="domainry-usage" disabled={loading} onClick={() => onNavigate("usage")} />
-      <Metric label="输出 Token" value={loading ? "…" : number(value?.totals.output_tokens)} note="已结算事实" sourceOwner="domainry-usage" disabled={loading} onClick={() => onNavigate("usage")} />
-      <Metric label="本期成本" value={loading ? "…" : micros(value?.totals.cost_micros)} note={`有效预留 ${micros(value?.totals.reserved_micros)}`} sourceOwner="domainry-usage" disabled={loading} onClick={() => onNavigate("usage")} />
-      <Metric label="月末预测" value={loading ? "…" : micros(value?.forecast_cost_micros)} note={`${value?.anomalies.length ?? 0} 项异常证据`} sourceOwner="domainry-usage" disabled={loading} onClick={() => onNavigate("usage")} tone={value?.anomalies.some((item) => item.severity === "critical") ? "danger" : value?.anomalies.length ? "warning" : "normal"} />
-    </div>
-    <div className="analytics-usage-grid"><div><div className="analytics-subheading"><strong>账期成本趋势</strong><span>按 UTC 日历日，由 Usage 聚合</span></div>{loading ? <Loading /> : value?.daily.length ? <div className="usage-bars">{value.daily.map((point) => <div key={point.date} title={`${point.date} · ${micros(point.cost_micros)}`}><span style={{ height: `${Math.max(point.cost_micros ? 4 : 1, point.cost_micros / maximumDaily * 100)}%` }} /><small>{point.date.slice(5)}</small></div>)}</div> : <SurfaceState tone="empty" icon={<BarChart3 />} title="还没有模型用量" description="首个已结算模型调用会进入趋势。" />}</div><div><div className="analytics-subheading"><strong>组织 / 模型分摊</strong><span>按内部成本排序</span></div>{loading ? <Loading /> : allocations.length ? <table className="data-table"><thead><tr><th>维度</th><th>对象</th><th>调用</th><th>成本</th><th>占比</th></tr></thead><tbody>{allocations.map((item) => <tr key={`${item.dimension}.${item.key}`}><td data-label="维度">{item.dimension === "model" ? "模型" : "组织"}</td><td data-label="对象" className="mono">{item.key}</td><td data-label="调用">{number(item.event_count)}</td><td data-label="成本">{micros(item.cost_micros)}</td><td data-label="占比">{basisPoints(item.share_basis_points)}</td></tr>)}</tbody></table> : <SurfaceState tone="empty" icon={<BarChart3 />} title="还没有分摊事实" description="Usage 产生组织或模型分摊后会显示在这里。" />}</div></div>
-  </section>
 }
 
 function Owners({ values, loading }: { values: MonitoringOwnerObservation[]; loading: boolean }) {
@@ -129,8 +104,6 @@ function collectFacts(snapshot: MonitoringSnapshot | null) {
 
 function Loading() { return <SurfaceState tone="loading" title="正在读取分析与监控事实" /> }
 function number(value?: number) { return value === undefined ? "—" : new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(value) }
-function micros(value?: number) { return value === undefined ? "—" : `${new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 4 }).format(value / 1_000_000)} 成本单位` }
-function basisPoints(value?: number) { return value === undefined ? "—" : `${new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 }).format(value / 100)}%` }
 function percent(value?: number) { return value === undefined ? "—" : new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 2 }).format(value) }
 function formatDate(value?: string) { if (!value) return "—"; const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toLocaleString("zh-CN", { dateStyle: "short", timeStyle: "medium" }) }
 function formatDuration(seconds?: number) { if (seconds === undefined) return "—"; if (seconds < 60) return `${number(seconds)} 秒`; if (seconds < 3600) return `${number(seconds / 60)} 分钟`; return `${number(seconds / 3600)} 小时` }

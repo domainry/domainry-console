@@ -19,7 +19,7 @@ mkdir -p "$product_root/bin" "$product_root/backend" "$product_root/frontend" "$
 )
 (
   cd "$project_root"
-  GOWORK=off go build -mod=readonly -trimpath -ldflags "-X main.version=${DOMAINRY_CONSOLE_VERSION:-development}" -o "$product_root/bin/domainry-console" ./backend/cmd/console
+  GOWORK=off go build -mod=readonly -trimpath -ldflags "-X main.version=${PRAXIS_CONSOLE_VERSION:-development}" -o "$product_root/bin/praxis-console" ./backend/cmd/console
 )
 cp "$project_root/backend/model.json" "$product_root/backend/model.json"
 

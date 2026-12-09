@@ -1,14 +1,20 @@
 package composition
 
 import (
+	"net/http"
+	"os"
+	"strings"
+
 	auditmodule "github.com/domainry/domainry-audit/module"
 	connector "github.com/domainry/domainry-connector-sdk"
 	connectorscatalog "github.com/domainry/domainry-connectors/catalog"
 	connectorsmodule "github.com/domainry/domainry-connectors/module"
 	webpush "github.com/domainry/domainry-connectors/providers/notification/web_push"
-	"github.com/domainry/domainry-console/backend/internal/codeevents"
 	deliverymodule "github.com/domainry/domainry-delivery/module"
-	identitymodule "github.com/domainry/domainry-identity/module"
+	identitysdk "github.com/domainry/domainry-identity-sdk"
+	identitybrowser "github.com/domainry/domainry-identity-sdk/browsergateway"
+	identityhttpapi "github.com/domainry/domainry-identity-sdk/httpapi"
+	identityremote "github.com/domainry/domainry-identity-sdk/remote"
 	integrationmodule "github.com/domainry/domainry-integration/module"
 	knowledgemodule "github.com/domainry/domainry-knowledge/module"
 	lifecyclemodule "github.com/domainry/domainry-lifecycle/module"
@@ -18,13 +24,23 @@ import (
 	reportmodule "github.com/domainry/domainry-report/module"
 	"github.com/domainry/domainry-runtime/pkg/runtimehost"
 	schedulermodule "github.com/domainry/domainry-scheduler/module"
+	"github.com/domainry/praxis-console/backend/internal/codeevents"
 )
 
 func installOwnerModules(options *runtimehost.Options, notifications *codeevents.Bridge) {
-	identityOptions := identitymodule.OptionsFromEnvironment()
-	identityOptions.AuditFactory = auditmodule.NewFactory(auditmodule.Options{})
-	identityOptions.MetadataFactory = metadatamodule.NewFactory()
-	options.IdentityFactory = identitymodule.NewFactory(identityOptions)
+	options.IdentityFactory = identityremote.NewFactory(identityremote.ConfigFromEnvironment())
+	options.IdentityBrowserGatewayFactory = func(binding identitysdk.Binding) (identityhttpapi.Adapter, error) {
+		return identitybrowser.NewAdapter(binding, identitybrowser.Config{
+			AllowGlobalApplication: true,
+			ApplicationKey:         "praxis-console",
+			Cookie: identitybrowser.CookieConfig{
+				Name: "praxis_console_identity_refresh", Path: "/auth", Secure: consoleProduction(), SameSite: http.SameSiteLaxMode,
+			},
+			TenantSelectionCookie: identitybrowser.CookieConfig{
+				Name: "praxis_console_identity_tenant_selection", Path: "/auth", Secure: consoleProduction(), SameSite: http.SameSiteLaxMode,
+			},
+		})
+	}
 	options.AuditFactory = auditmodule.NewFactory(auditmodule.Options{})
 	options.MetadataFactory = metadatamodule.NewFactory()
 	options.LifecycleFactory = lifecyclemodule.NewFactory(lifecyclemodule.OptionsFromEnvironment())
@@ -50,4 +66,9 @@ func installOwnerModules(options *runtimehost.Options, notifications *codeevents
 	options.ReportFactory = reportmodule.NewFactory()
 	options.SchedulerFactory = schedulermodule.NewFactory(schedulermodule.OptionsFromEnvironment())
 	options.DeliveryFactory = deliverymodule.NewFactory()
+}
+
+func consoleProduction() bool {
+	environment := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	return environment == "production" || environment == "prod"
 }

@@ -27,11 +27,37 @@ function apiForwarders(target: string | undefined) {
 
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), "VITE_"), ...process.env }
-  const proxy = apiForwarders(env.VITE_DOMAINRY_API_PROXY_TARGET)
+  const identityTarget = env.VITE_PRAXIS_IDENTITY_PROXY_TARGET
+  const usageTarget = env.VITE_PRAXIS_LLM_USAGE_PROXY_TARGET
+  const secretTarget = env.VITE_PRAXIS_SECRET_PROXY_TARGET
+  const controlTarget = env.VITE_PRAXIS_CONTROL_PROXY_TARGET
+  const proxy = {
+    ...(identityTarget ? {
+      "/praxis/modules/praxis-identity": { target: identityTarget, changeOrigin: true },
+      "/praxis/management": { target: identityTarget, changeOrigin: true },
+      "/api/identity/v1/auth": { target: identityTarget, changeOrigin: true },
+    } : {}),
+    ...(usageTarget ? {
+      "/praxis/modules/praxis-llm-usage": { target: usageTarget, changeOrigin: true },
+      "/api/usage-management": { target: usageTarget, changeOrigin: true },
+      "/api/usage/v1/auth": { target: usageTarget, changeOrigin: true },
+    } : {}),
+    ...(secretTarget ? {
+      "/praxis/modules/praxis-secret": { target: secretTarget, changeOrigin: true },
+      "/api/secret-management": { target: secretTarget, changeOrigin: true },
+      "/api/secret/v1/auth": { target: secretTarget, changeOrigin: true },
+    } : {}),
+    ...(controlTarget ? {
+      "/praxis/modules/praxis-control": { target: controlTarget, changeOrigin: true },
+      "/api/control-management": { target: controlTarget, changeOrigin: true },
+      "/api/code/v1/auth": { target: controlTarget, changeOrigin: true },
+    } : {}),
+    ...(apiForwarders(env.VITE_DOMAINRY_API_PROXY_TARGET) ?? {}),
+  }
   return {
     plugins: [react()],
-    server: { proxy },
-    preview: { proxy },
+    server: { proxy: Object.keys(proxy).length ? proxy : undefined },
+    preview: { proxy: Object.keys(proxy).length ? proxy : undefined },
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },

@@ -195,7 +195,7 @@ function LoginPage({
     <main className="login-page">
       <aside className="login-story" aria-label="产品介绍">
         <span className="product-mark" aria-hidden="true">D</span>
-        <p className="eyebrow">Domainry Console</p>
+        <p className="eyebrow">Praxis Console</p>
         <h1>一套身份，连接每一种职业环境。</h1>
         <p>从工程研发开始，把组织、角色、设备与通知统一在同一个可信控制面。</p>
       </aside>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { AlertCircle, ArrowUpRight, CheckCircle2, CircleDot, RefreshCw, ShieldCheck } from "lucide-react"
+import { AlertCircle, CheckCircle2, CircleDot, RefreshCw, ShieldCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { describeSurfaceFailure, FailureNotice, SurfaceState, type SurfaceFailure } from "@/components/SurfaceState"
@@ -13,15 +13,13 @@ const metricLabels: Record<string, string> = {
   "asset-bindings": "资产绑定",
   organizations: "组织",
   members: "成员",
-  environments: "开发环境",
-  sessions: "编码会话",
   budgets: "预算",
   risks: "安全风险",
   health_issues: "运行异常",
 }
 
 const metricRoutes: Record<string, string> = {
-  organizations: "organizations", members: "members", environments: "environments", sessions: "sessions",
+  organizations: "organizations", members: "members",
   budgets: "budgets", risks: "guard", health_issues: "analytics",
 }
 
@@ -84,12 +82,6 @@ export function OverviewPage({ onNavigate }: { onNavigate: (key: string) => void
             {!loading && !overview?.external_sources.length && <p className="empty-inline">暂时没有可用的外部事实来源。</p>}
           </div>
         </article>
-        <article className="overview-section next-actions">
-          <div className="section-heading"><div><h2>工程师闭环入口</h2><p>按实际依赖顺序配置代码资产、模板和持久开发环境。</p></div></div>
-          <button onClick={() => onNavigate("repositories")}><span>01</span><div><strong>绑定代码库</strong><small>登记组织范围、默认分支和 Secret Reference</small></div><ArrowUpRight /></button>
-          <button onClick={() => onNavigate("blueprints")}><span>02</span><div><strong>发布环境模板</strong><small>冻结资源、模型、工具和持久化策略</small></div><ArrowUpRight /></button>
-          <button onClick={() => onNavigate("environments")}><span>03</span><div><strong>创建开发环境</strong><small>可信设备通过 Control 创建稳定 Workspace</small></div><ArrowUpRight /></button>
-        </article>
       </section>
       </>}
     </div>
@@ -97,7 +89,7 @@ export function OverviewPage({ onNavigate }: { onNavigate: (key: string) => void
 }
 
 function sourceName(key: string) {
-  return ({ organizations: "组织", members: "成员", environments: "开发环境", sessions: "编码会话", notifications: "通知", models: "模型", usage: "用量预算", secrets: "密钥", risks: "安全风险", health_issues: "运行异常" } as Record<string, string>)[key] ?? key
+  return ({ organizations: "组织", members: "成员", notifications: "通知", models: "模型", secrets: "密钥", risks: "安全风险", health_issues: "运行异常" } as Record<string, string>)[key] ?? key
 }
 
 function sourceStatus(value: string) {

@@ -64,7 +64,7 @@ export const resourceDescriptors: Record<string, Descriptor> = {
     title: "设备管理",
     description: "登记 Desktop、Mobile 与 Web 安装，维护所有者和可信级别。撤销后的设备不能继续取得高风险审批资格。",
     noun: "设备",
-    sourceOwner: "domainry-console",
+    sourceOwner: "praxis-console",
     client: projectClient.devices,
     allowCreate: false,
     allowDelete: false,
@@ -88,7 +88,7 @@ export const resourceDescriptors: Record<string, Descriptor> = {
     title: "职业模块",
     description: "发布工程师、客服、销售和管理者模块。客户端只加载当前用户有 Capability 的有效 Release。",
     noun: "职业模块 Release",
-    sourceOwner: "domainry-console",
+    sourceOwner: "praxis-console",
     client: projectClient.roleModules,
     fields: [
       { key: "module_key", label: "模块 Key", required: true, mono: true }, { key: "name", label: "名称", required: true },
@@ -114,7 +114,7 @@ export const resourceDescriptors: Record<string, Descriptor> = {
     title: "客户端策略",
     description: "统一限制客户端表面、Runtime 连接位置、更新通道和高风险审批的设备可信要求。",
     noun: "客户端策略",
-    sourceOwner: "domainry-console",
+    sourceOwner: "praxis-console",
     client: projectClient.clientPolicies,
     fields: [
       { key: "policy_key", label: "策略 Key", required: true, mono: true }, { key: "name", label: "名称", required: true },
@@ -137,7 +137,7 @@ export const resourceDescriptors: Record<string, Descriptor> = {
     title: "企业设置",
     description: "维护 Console 自有的企业展示、默认语言、时区与客户端入口策略；身份和组织事实仍由 Identity 拥有。",
     noun: "企业设置",
-    sourceOwner: "domainry-console",
+    sourceOwner: "praxis-console",
     client: projectClient.enterpriseSettings,
     fields: [
       { key: "setting_key", label: "设置 Key", required: true, mono: true, defaultValue: "default" },
@@ -157,7 +157,7 @@ export const resourceDescriptors: Record<string, Descriptor> = {
     title: "资产绑定",
     description: "只保存 source-owned 资产与组织、角色、项目或 Environment 的绑定关系，不复制资产本体和执行状态。",
     noun: "资产绑定",
-    sourceOwner: "domainry-console",
+    sourceOwner: "praxis-console",
     client: projectClient.assetBindings,
     fields: [
       { key: "binding_key", label: "绑定 Key", required: true, mono: true },
@@ -170,25 +170,6 @@ export const resourceDescriptors: Record<string, Descriptor> = {
     columns: [
       { key: "asset_type", label: "类型" }, { key: "source_owner", label: "Source Owner", mono: true }, { key: "resource_id", label: "资源 ID", mono: true },
       { key: "organization_id", label: "组织", mono: true }, { key: "role_key", label: "角色", mono: true }, { key: "status", label: "状态", format: statusText },
-    ],
-  },
-  "code-message-bindings": {
-    eyebrow: "编码消息最小权限",
-    title: "服务投递授权",
-    description: "只允许指定 Identity 服务账号以固定来源向一个 Workspace 投递消息。未命中启用绑定的 Agent、Automation 或 Integration 请求会被拒绝。",
-    noun: "服务投递授权",
-    sourceOwner: "domainry-console",
-    client: projectClient.codeMessageBindings,
-    fields: [
-      { key: "service_subject_id", label: "服务主体 ID", required: true, mono: true, immutable: true },
-      { key: "source", label: "消息来源", type: "select", required: true, immutable: true, options: [{ value: "agent", label: "Agent" }, { value: "automation", label: "Automation" }, { value: "integration", label: "Integration" }] },
-      { key: "workspace_id", label: "Workspace ID", required: true, mono: true, immutable: true },
-      { key: "status", label: "状态", type: "select", defaultValue: "active", options: [{ value: "active", label: "启用" }, { value: "disabled", label: "停用" }] },
-    ],
-    columns: [
-      { key: "service_subject_id", label: "服务主体", mono: true }, { key: "source", label: "来源" },
-      { key: "workspace_id", label: "Workspace", mono: true }, { key: "status", label: "状态", format: statusText },
-      { key: "updated_at", label: "更新时间", format: formatDate },
     ],
   },
 }

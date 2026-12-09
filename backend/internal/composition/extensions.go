@@ -4,12 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"strings"
 
-	"github.com/domainry/domainry-console/backend/internal/codeevents"
-	"github.com/domainry/domainry-console/backend/internal/httpapi"
-	actioncontract "github.com/domainry/domainry-foundation/action"
 	integrationsdk "github.com/domainry/domainry-integration-sdk"
 	notificationcontract "github.com/domainry/domainry-notification-sdk/contract"
 	"github.com/domainry/domainry-runtime/pkg/runtimeext"
@@ -17,18 +13,13 @@ import (
 )
 
 func Extensions(runtimehost.ConnectorGateway) (runtimeext.ProjectExtensions, error) {
-	actions := codeControlActions()
-	actions = append(actions, guardActions()...)
-	actions = append(actions, codeevents.Action())
-	actions = append(actions, httpapi.ServiceConversationActions()...)
 	templates, eventTypes, rules := codeNotificationDefinitions()
 	return runtimeext.ProjectExtensions{
 		TenantBootstrapParticipant: newConsoleTenantBootstrap(),
 		Definitions: runtimeext.ProjectDefinitions{
-			ExternalAuthorizationActions: actions,
-			NotificationTemplates:        templates,
-			NotificationEventTypes:       eventTypes,
-			NotificationRules:            rules,
+			NotificationTemplates:  templates,
+			NotificationEventTypes: eventTypes,
+			NotificationRules:      rules,
 			IntegrationConnections: []integrationsdk.ConnectionRequirement{{
 				Key: "domainry_web_push", ConnectorKey: "notification", ProviderKey: "web_push",
 				Name: "Domainry Web Push", Status: "configured", Config: json.RawMessage(`{}`),
@@ -199,113 +190,4 @@ func codeNotificationVariables() []notificationcontract.NotificationTemplateVari
 		{Key: "workspace_id", Type: "string", Required: true},
 		{Key: "run_id", Type: "string", Required: true},
 	}
-}
-
-type codeControlActionSpec struct {
-	permission string
-	method     string
-	route      string
-	label      string
-	write      bool
-	risk       actioncontract.RiskLevel
-}
-
-func codeControlActions() []actioncontract.ActionDefinition {
-	specs := []codeControlActionSpec{
-		{"code.control_config.get", http.MethodGet, "/api/code/v1/config", "查看编码控制配置", false, actioncontract.RiskLow},
-		{"code.nodes.list", http.MethodGet, "/api/code/v1/nodes", "查看编码节点", false, actioncontract.RiskLow},
-		{"code.git_provider_connections.list", http.MethodGet, "/api/code/v1/git-provider-connections", "查看 Git Provider 连接列表", false, actioncontract.RiskLow},
-		{"code.git_provider_connections.get", http.MethodGet, "/api/code/v1/git-provider-connections/{gitProviderConnectionID}", "查看 Git Provider 连接", false, actioncontract.RiskLow},
-		{"code.git_provider_connections.create", http.MethodPost, "/api/code/v1/git-provider-connections", "创建 Git Provider 连接", true, actioncontract.RiskHigh},
-		{"code.repository_bindings.list", http.MethodGet, "/api/code/v1/repository-bindings", "查看代码库绑定列表", false, actioncontract.RiskLow},
-		{"code.repository_bindings.get", http.MethodGet, "/api/code/v1/repository-bindings/{repositoryBindingID}", "查看代码库绑定", false, actioncontract.RiskLow},
-		{"code.repository_bindings.create", http.MethodPost, "/api/code/v1/repository-bindings", "创建代码库绑定", true, actioncontract.RiskMedium},
-		{"code.environment_blueprints.list", http.MethodGet, "/api/code/v1/environment-blueprints", "查看环境模板列表", false, actioncontract.RiskLow},
-		{"code.environment_blueprints.get", http.MethodGet, "/api/code/v1/environment-blueprints/{blueprintID}/versions/{version}", "查看环境模板", false, actioncontract.RiskLow},
-		{"code.environment_blueprints.create", http.MethodPost, "/api/code/v1/environment-blueprints", "创建环境模板版本", true, actioncontract.RiskMedium},
-		{"code.environments.list", http.MethodGet, "/api/code/v1/environments", "查看开发环境列表", false, actioncontract.RiskLow},
-		{"code.environments.get", http.MethodGet, "/api/code/v1/environments/{environmentID}", "查看开发环境", false, actioncontract.RiskLow},
-		{"code.environments.create", http.MethodPost, "/api/code/v1/environments", "创建开发环境", true, actioncontract.RiskHigh},
-		{"code.sessions.list", http.MethodGet, "/api/code/v1/session-index", "查看编码会话列表", false, actioncontract.RiskLow},
-		{"code.sessions.get", http.MethodGet, "/api/code/v1/session-index/{sessionID}", "查看编码会话", false, actioncontract.RiskLow},
-		{"code.sessions.upsert", http.MethodPost, "/api/code/v1/session-index", "更新编码会话索引", true, actioncontract.RiskMedium},
-		{"code.workspaces.manage", http.MethodPost, "/api/code/v1/workspaces/command", "管理编码工作区", true, actioncontract.RiskHigh},
-		{"code.connections.get", http.MethodGet, "/api/code/v1/workspaces/{workspaceID}/connection", "取得工作区连接票据", false, actioncontract.RiskMedium},
-		{"code.agent.prompt", http.MethodGet, "/api/code/v1/workspaces/{workspaceID}/conversation-context", "签发 Agent 消息上下文", false, actioncontract.RiskMedium},
-		{"code.snapshots.list", http.MethodGet, "/api/code/v1/workspaces/{workspaceID}/snapshots", "查看工作区快照列表", false, actioncontract.RiskLow},
-		{"code.snapshots.get", http.MethodGet, "/api/code/v1/workspaces/{workspaceID}/snapshots/{snapshotID}", "查看工作区快照", false, actioncontract.RiskLow},
-		{"code.snapshots.create", http.MethodPost, "/api/code/v1/workspaces/{workspaceID}/snapshots", "创建工作区快照", true, actioncontract.RiskHigh},
-		{"code.snapshots.delete", http.MethodDelete, "/api/code/v1/workspaces/{workspaceID}/snapshots/{snapshotID}", "删除工作区快照", true, actioncontract.RiskHigh},
-		{"code.approvals.resolve", http.MethodPost, "/api/code/v1/workspaces/{workspaceID}/approvals/{approvalID}/resolve", "处理可信设备审批", true, actioncontract.RiskHigh},
-	}
-	actions := make([]actioncontract.ActionDefinition, 0, len(specs))
-	for _, spec := range specs {
-		operation := spec.permission[strings.LastIndexByte(spec.permission, '.')+1:]
-		effect := actioncontract.EffectRead
-		idempotency := "not_applicable"
-		if spec.write {
-			effect = actioncontract.EffectWrite
-			idempotency = "caller_key_required"
-		}
-		actions = append(actions, actioncontract.ActionDefinition{
-			Key: spec.permission, Owner: "module:domainry-code-control", SourceKind: "module_http",
-			CapabilityKey: "code", CapabilityLabel: "编码环境", OperationKey: operation, OperationLabel: spec.label, Label: spec.label,
-			Exposures:     []actioncontract.Exposure{actioncontract.ExposureManagement},
-			Authorization: actioncontract.Authorization{Strategy: actioncontract.AuthorizationAuthenticated},
-			HTTP:          &actioncontract.HTTPBinding{Method: spec.method, RouteTemplate: spec.route},
-			Permission: &actioncontract.PermissionDefinition{
-				Key: spec.permission, Owner: "module:domainry-code-control", ModuleKey: "code", GroupKey: "coding_control",
-				ResourceKey: spec.permission[:strings.LastIndexByte(spec.permission, '.')], OperationKey: operation,
-				Label: spec.label, Category: "编码环境", GrantMode: actioncontract.PermissionGrantDirect,
-				ScopeKind: actioncontract.PermissionScopeNone, DefaultLocale: "zh-CN", LifecycleStatus: actioncontract.LifecycleActive,
-			},
-			EffectClass: effect, RiskLevel: spec.risk, IdempotencyDecision: idempotency,
-			AuditClass: "code_control", AuditEvent: spec.permission, LifecycleStatus: actioncontract.LifecycleActive,
-		})
-	}
-	return actions
-}
-
-func guardActions() []actioncontract.ActionDefinition {
-	specs := []codeControlActionSpec{
-		{"guard.policies.list", http.MethodGet, "/api/guard/policies", "查看消息准入策略", false, actioncontract.RiskLow},
-		{"guard.policies.create", http.MethodPost, "/api/guard/policies", "创建消息准入策略版本", true, actioncontract.RiskMedium},
-		{"guard.policies.activate", http.MethodPost, "/api/guard/policies/{releaseID}/activate", "灰度启用消息准入策略", true, actioncontract.RiskHigh},
-		{"guard.policies.deactivate", http.MethodPost, "/api/guard/policies/{releaseID}/deactivate", "停用消息准入策略", true, actioncontract.RiskHigh},
-		{"guard.detectors.list", http.MethodGet, "/api/guard/detectors", "查看检测器规则版本", false, actioncontract.RiskLow},
-		{"guard.detectors.create", http.MethodPost, "/api/guard/detectors", "创建检测器规则版本", true, actioncontract.RiskMedium},
-		{"guard.detectors.activate", http.MethodPost, "/api/guard/detectors/{releaseID}/activate", "灰度启用检测器规则", true, actioncontract.RiskHigh},
-		{"guard.detectors.deactivate", http.MethodPost, "/api/guard/detectors/{releaseID}/deactivate", "停用检测器规则", true, actioncontract.RiskHigh},
-		{"guard.findings.list", http.MethodGet, "/api/guard/findings", "查看安全事件队列", false, actioncontract.RiskLow},
-		{"guard.findings.get", http.MethodGet, "/api/guard/findings/{findingID}", "查看安全事件证据", false, actioncontract.RiskLow},
-		{"guard.findings.review", http.MethodPost, "/api/guard/findings/{findingID}/review", "复核安全事件", true, actioncontract.RiskHigh},
-		{"guard.decisions.get", http.MethodGet, "/api/guard/decisions/{decisionID}", "查看消息准入判定", false, actioncontract.RiskLow},
-		{"guard.feedback.create", http.MethodPost, "/api/guard/feedback", "提交安全判定反馈", true, actioncontract.RiskMedium},
-	}
-	actions := make([]actioncontract.ActionDefinition, 0, len(specs))
-	for _, spec := range specs {
-		operation := spec.permission[strings.LastIndexByte(spec.permission, '.')+1:]
-		effect := actioncontract.EffectRead
-		idempotency := "not_applicable"
-		if spec.write {
-			effect = actioncontract.EffectWrite
-			idempotency = "caller_key_required"
-		}
-		actions = append(actions, actioncontract.ActionDefinition{
-			Key: spec.permission, Owner: "module:domainry-guard", SourceKind: "module_http",
-			CapabilityKey: "guard", CapabilityLabel: "会话安全", OperationKey: operation, OperationLabel: spec.label, Label: spec.label,
-			Exposures:     []actioncontract.Exposure{actioncontract.ExposureManagement},
-			Authorization: actioncontract.Authorization{Strategy: actioncontract.AuthorizationAuthenticated},
-			HTTP:          &actioncontract.HTTPBinding{Method: spec.method, RouteTemplate: spec.route},
-			Permission: &actioncontract.PermissionDefinition{
-				Key: spec.permission, Owner: "module:domainry-guard", ModuleKey: "guard", GroupKey: "conversation_security",
-				ResourceKey: spec.permission[:strings.LastIndexByte(spec.permission, '.')], OperationKey: operation,
-				Label: spec.label, Category: "会话安全", GrantMode: actioncontract.PermissionGrantDirect,
-				ScopeKind: actioncontract.PermissionScopeNone, DefaultLocale: "zh-CN", LifecycleStatus: actioncontract.LifecycleActive,
-			},
-			EffectClass: effect, RiskLevel: spec.risk, IdempotencyDecision: idempotency,
-			AuditClass: "conversation_security", AuditEvent: spec.permission, LifecycleStatus: actioncontract.LifecycleActive,
-		})
-	}
-	return actions
 }

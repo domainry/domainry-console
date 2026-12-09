@@ -4,8 +4,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/domainry/domainry-console/backend/internal/composition"
 	"github.com/domainry/domainry-runtime/pkg/runtimehost"
+	"github.com/domainry/praxis-console/backend/internal/composition"
 )
 
 var version = "development"
@@ -22,12 +22,12 @@ func installDefaults() {
 		"APP_DB_PATH":    "data/console.db",
 		"APP_LOCALE":     "zh-CN",
 	}
-	if environment := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV"))); environment != "production" {
-		defaults["AUTH_DEFAULT_PASSWORD"] = "Domainry!123"
-		defaults["AUTH_INITIAL_CREDENTIAL_ROTATION_REQUIRED"] = "false"
-		defaults["AUTH_JWT_SECRET"] = "domainry-console-local-jwt-secret-2026"
-		defaults["IDENTITY_DATA_SECRET_KEY"] = "domainry-console-local-identity-data-key-2026"
-		defaults["AUDIT_EXPORT_TOKEN_KEY"] = "domainry-console-local-audit-export-key-2026"
+	if environment := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV"))); environment != "production" && environment != "prod" {
+		defaults["AUDIT_EXPORT_TOKEN_KEY"] = "praxis-console-local-audit-export-key-2026"
+		defaults["IDENTITY_ENDPOINT"] = "http://127.0.0.1:8081"
+		defaults["IDENTITY_ISSUER"] = "http://localhost:8081"
+		defaults["IDENTITY_AUDIENCE"] = "praxis-console"
+		defaults["IDENTITY_BROWSER_APPLICATION_CREDENTIAL"] = "praxis-console-local-browser-credential-2026"
 		defaults["IDENTITY_BROWSER_RETURN_URLS"] = "http://127.0.0.1:31800/auth/callback,http://localhost:31800/auth/callback"
 	}
 	for name, value := range defaults {

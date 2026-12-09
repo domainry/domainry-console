@@ -1,5 +1,4 @@
 import { readHTTPErrorResponse, type HTTPErrorResponse } from "./http-error"
-import type { KnowledgeLibraryPage, KnowledgeTransport } from "@domainry/knowledge-ui"
 
 const API_ORIGIN = (import.meta.env.VITE_DOMAINRY_API_ORIGIN ?? "").replace(/\/$/, "")
 
@@ -10,45 +9,14 @@ type ProjectSession = {
 
 let projectSession: ProjectSession | null = null
 let projectDeviceID = ""
-let projectSessionRevision = 0
 
 export function setProjectSession(session: ProjectSession | null) {
   projectSession = session
-  projectSessionRevision += 1
   if (!session) projectDeviceID = ""
 }
 
 export function setProjectDeviceID(deviceID: string) {
   projectDeviceID = deviceID.trim()
-}
-
-function projectKnowledgePath(input: RequestInfo | URL) {
-  if (typeof input !== "string") throw new Error("Knowledge transport only accepts root-relative paths")
-  const url = new URL(input, window.location.origin)
-  if (url.origin !== window.location.origin || (url.pathname !== "/knowledge" && !url.pathname.startsWith("/knowledge/"))) {
-    throw new Error(`Knowledge transport rejected path: ${url.pathname}`)
-  }
-  return `${url.pathname}${url.search}`
-}
-
-export const projectKnowledgeTransport: KnowledgeTransport = {
-  fetch(input, init = {}) {
-    const session = projectSession
-    if (!session) throw new Error("Knowledge transport requires an authenticated project session")
-    const headers = new Headers(init.headers)
-    headers.set("Authorization", `Bearer ${session.accessToken}`)
-    headers.set("X-Tenant-ID", session.tenantId)
-    if (projectDeviceID) headers.set("X-Domainry-Device-ID", projectDeviceID)
-    return fetch(`${API_ORIGIN}${projectKnowledgePath(input)}`, {
-      ...init,
-      headers,
-      cache: "no-store",
-      credentials: "include",
-    })
-  },
-  scope() {
-    return projectSession ? `${projectSession.tenantId}:${projectSessionRevision}` : `signed-out:${projectSessionRevision}`
-  },
 }
 
 export class ProjectClientError extends Error {
@@ -892,27 +860,22 @@ function pagePath(resource: string, page: number, pageSize: number, search = "")
 
 function mutationHeaders(expectedUpdatedAt?: string) {
   const key = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}`
-  const headers = new Headers({ "Idempotency-Key": `domainry-console-${key}` })
+  const headers = new Headers({ "Idempotency-Key": `praxis-console-${key}` })
   if (expectedUpdatedAt) headers.set("If-Match", expectedUpdatedAt)
   return headers
-}
-
-function sourceMutationHeaders() {
-  const key = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}`
-  return new Headers({ "Idempotency-Key": `domainry-source-${key}` })
 }
 
 function identityAuthoringHeaders(owner: string, expectedHash: string) {
   const key = `console_${owner}_${crypto.randomUUID()}`
   return new Headers({
-    "Builder-Task-ID": `domainry-console.${owner}.${key}`,
+    "Builder-Task-ID": `praxis-console.${owner}.${key}`,
     "Idempotency-Key": key,
     "Expected-Schema-Hash": expectedHash,
   })
 }
 
 function identityIdempotencyHeaders(owner: string) {
-  return new Headers({ "Idempotency-Key": `domainry-console_${owner}_${crypto.randomUUID()}` })
+  return new Headers({ "Idempotency-Key": `praxis-console_${owner}_${crypto.randomUUID()}` })
 }
 
 function identityResource<T extends Record<string, unknown>>(value: T, key: string) {
@@ -944,28 +907,10 @@ async function identityUpdate<T extends Record<string, unknown>>(path: string, k
   return identityResource(identityAuthoringResource(response), key)
 }
 
-function codeMutationHeaders() {
-  const key = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}`
-  return new Headers({ "Idempotency-Key": `domainry-code-${key}` })
-}
-
-function guardMutationHeaders() {
-	const key = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}`
-	return new Headers({ "Idempotency-Key": `domainry-guard-${key}` })
-}
-
-function guardRequest<T>(path: string, method = "GET", input?: Record<string, unknown>) {
-	return projectRequest<T>(`/api/guard/${path.replace(/^\/+/, "")}`, input ? {
-		method,
-		headers: guardMutationHeaders(),
-		body: JSON.stringify(input),
-	} : { method })
-}
-
 function schedulerCommandHeaders(reason: string, confirmed = false) {
   const key = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}`
   const headers = new Headers({
-    "Idempotency-Key": `domainry-console-scheduler-${key}`,
+    "Idempotency-Key": `praxis-console-scheduler-${key}`,
     "X-Operation-Reason": reason.trim(),
   })
   if (confirmed) headers.set("X-Operation-Confirmation", "confirmed")
@@ -975,7 +920,7 @@ function schedulerCommandHeaders(reason: string, confirmed = false) {
 function deliveryCommandHeaders(reason: string, confirmed = false) {
   const key = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}`
   const headers = new Headers({
-    "Idempotency-Key": `domainry-console-delivery-${key}`,
+    "Idempotency-Key": `praxis-console-delivery-${key}`,
     "X-Operation-Reason": reason.trim(),
   })
   if (confirmed) headers.set("X-Operation-Confirmation", "confirmed")
@@ -985,7 +930,7 @@ function deliveryCommandHeaders(reason: string, confirmed = false) {
 function lifecycleMutationHeaders(reason: string, confirmed = false) {
   const key = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}`
   const headers = new Headers({
-    "Idempotency-Key": `domainry-console-lifecycle-${key}`,
+    "Idempotency-Key": `praxis-console-lifecycle-${key}`,
     "X-Operation-Reason": `UTF-8''${encodeURIComponent(reason.trim())}`,
   })
   if (confirmed) headers.set("X-Operation-Confirmation", "confirmed")
@@ -996,355 +941,6 @@ function auditQueryPath(path: string, query: AuditQuery = {}) {
   const values = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") values.set(key, String(value))
   return `/api/audit/${path}${values.size ? `?${values.toString()}` : ""}`
-}
-
-function codePath(path: string) {
-  const [pathname, rawQuery = ""] = path.split("?", 2)
-  const query = new URLSearchParams(rawQuery)
-  if (projectSession && !query.has("tenantId")) query.set("tenantId", projectSession.tenantId)
-  return `/api/code/v1/${pathname.replace(/^\/+/, "")}${query.size ? `?${query.toString()}` : ""}`
-}
-
-function codeRequest<T>(path: string, method = "GET", input?: Record<string, unknown>) {
-  return projectRequest<T>(codePath(path), input ? {
-    method,
-    headers: codeMutationHeaders(),
-    body: JSON.stringify(input),
-  } : { method })
-}
-
-export type ModelEntry = {
-  model_id: string
-  key: string
-  display_name: string
-  provider: string
-  provider_model: string
-  protocol: string
-  credential?: { secret_id: string }
-  capabilities: { tools: boolean; vision: boolean; reasoning: boolean }
-  context_window: number
-  max_output_tokens: number
-  input_micros_per_million: number
-  output_micros_per_million: number
-  status: string
-  version: number
-  updated_at: string
-}
-
-export type ModelPolicy = {
-  policy_id: string
-  name: string
-  scope: { organization_id?: string; user_id?: string; role?: string; workspace_id?: string }
-  priority: number
-  allowed_model_ids: string[]
-  preferred_model_ids?: string[]
-  allowed_providers?: string[]
-  allowed_protocols?: string[]
-  maximum_input_micros_per_million?: number
-  maximum_output_micros_per_million?: number
-  status: string
-  version: number
-  updated_at: string
-}
-
-export type Budget = {
-  budget_id: string
-  name: string
-  scope: { organization_id?: string; user_id?: string; role?: string; workspace_id?: string; model_id?: string }
-  period: "daily" | "monthly"
-  limit_micros: number
-  alert_threshold_basis_points: number
-  hard_limit: boolean
-  status: string
-  version: number
-  updated_at: string
-}
-
-export type SecretMetadata = {
-  secret_id: string
-  name: string
-  kind: string
-  scope?: Record<string, string>
-  status: string
-  version: number
-  key_version: string
-  last_rotated_at: string
-  last_leased_at?: string
-  last_redeemed_at?: string
-}
-
-export type UsageEvent = {
-  event_id: string
-  scope: { organization_id?: string; user_id?: string; role?: string; workspace_id?: string; model_id?: string }
-  session_id?: string
-  run_id?: string
-  input_tokens: number
-  output_tokens: number
-  cost_micros: number
-  occurred_at: string
-}
-
-export type UsageTotals = {
-  event_count: number
-  input_tokens: number
-  output_tokens: number
-  cost_micros: number
-  reserved_micros: number
-}
-
-export type UsageDailyPoint = Omit<UsageTotals, "reserved_micros"> & { date: string }
-
-export type UsageAllocation = Omit<UsageTotals, "reserved_micros"> & {
-  dimension: "organization" | "user" | "role" | "workspace" | "model" | string
-  key: string
-  share_basis_points: number
-}
-
-export type UsageBudgetPosition = {
-  budget_id: string
-  name: string
-  scope: Budget["scope"]
-  period: "daily" | "monthly"
-  period_start: string
-  period_end: string
-  used_micros: number
-  reserved_micros: number
-  forecast_micros: number
-  limit_micros: number
-  utilization_basis_points: number
-  forecast_utilization_basis_points: number
-  alert_threshold_basis_points: number
-  hard_limit: boolean
-  status: "normal" | "warning" | "forecast_exceeded" | "exceeded" | string
-  projected_exhaustion_at?: string
-}
-
-export type UsageAnomaly = {
-  code: string
-  severity: "warning" | "critical" | string
-  dimension: string
-  key: string
-  observed_micros: number
-  baseline_micros: number
-  evidence: string
-}
-
-export type UsageAnalytics = {
-  as_of: string
-  period_start: string
-  period_end: string
-  totals: UsageTotals
-  forecast_cost_micros: number
-  previous_comparable_cost_micros: number
-  comparison_available: boolean
-  cost_change_basis_points: number
-  daily: UsageDailyPoint[]
-  budgets: UsageBudgetPosition[]
-  allocations: UsageAllocation[]
-  anomalies: UsageAnomaly[]
-}
-
-export type RepositoryBinding = {
-  repositoryBindingId: string
-  tenantId: string
-  organizationId: string
-  displayName: string
-  gitProviderConnectionId: string
-  repositoryPath: string
-  cloneUrl: string
-  defaultBranch: string
-  workspacePolicy: { maxEnvironmentsPerUser: number }
-  createdAt: number
-  updatedAt: number
-}
-
-export type GitProviderConnection = {
-  gitProviderConnectionId: string
-  tenantId: string
-  organizationId: string
-  displayName: string
-  provider: "github" | "gitlab" | "gitea" | "generic"
-  endpoint: string
-  credentialSecretId: string | null
-  status: "active" | "disabled"
-  createdAt: number
-  updatedAt: number
-}
-
-export type EnvironmentBlueprint = {
-  environmentBlueprintId: string
-  version: number
-  tenantId: string
-  organizationId: string
-  displayName: string
-  repositoryBindingId: string
-  runtime: {
-    driver: string
-    image: { reference: string; digest: string }
-    resources: { cpuMillis: number; memoryBytes: number; workspaceDiskBytes: number; pidsLimit: number }
-  }
-  codingAgentProvider: string
-  codingAgentMode: "auto" | "approve" | "smart_approve"
-  requestedModelId?: string
-  toolIds: string[]
-  networkPolicy: string
-  persistencePolicy: string
-  autoSleepAfterSeconds?: number
-  createdByUserId: string
-  createdAt: number
-}
-
-export type Environment = {
-  environmentId: string
-  tenantId: string
-  organizationId: string
-  ownerUserId: string
-  ownerRole: string
-  displayName: string
-  repositoryBindingId: string
-  environmentBlueprintId: string
-  blueprintVersion: number
-  budgetId?: string
-  workspaceId: string
-  workspaceStatus: string
-  assignedNodeId?: string
-  activeRuntimeId?: string
-  createdAt: number
-  updatedAt: number
-}
-
-export type CodeNodeSummary = {
-  nodeId: string
-  displayName: string
-  placement: { kind: "local"; requiresUserSession: boolean } | { kind: "cloud"; provider: string; region: string; availabilityZone?: string } | { kind: "enterprise"; siteId: string; networkZone: string; airGapped: boolean }
-  status: "online" | "busy" | "sleeping" | "offline"
-  capabilities: {
-    resources: {
-      cpuTotalMillis: number
-      cpuAvailableMillis: number
-      memoryTotalBytes: number
-      memoryAvailableBytes: number
-      diskTotalBytes: number
-      diskAvailableBytes: number
-    }
-    maxActiveRuntimes: number
-    supportsDirectConnection: boolean
-    supportsEncryptedRelay: boolean
-  }
-  lastSeenAt: number
-}
-
-export type WorkspaceCommandResult =
-  | { result: "accepted"; data: { commandId: string; workspaceId: string; observedStatus: string } }
-  | { result: "workspace"; data: { workspaceId: string; status: string; assignedNodeId?: string; activeRuntimeId?: string } }
-  | { result: "rejected"; data: { code: string; message: string } }
-
-export type WorkspaceConnection = {
-  workspaceId: string
-  runtimeId: string
-  nodeId: string
-  endpoint: string
-  access: { token: string; expiresAt: number }
-  relay?: { endpoint: string; ticket: string; expiresAt: number }
-}
-
-export type SessionIndex = {
-  sessionId: string
-  tenantId: string
-  organizationId: string
-  ownerUserId: string
-  ownerRole: string
-  workspaceId: string
-  environmentId?: string
-  status: string
-  lastRunId?: string
-  usageReference?: string
-  createdAt: number
-  updatedAt: number
-  lastRunAt?: number
-}
-
-export type GuardPolicyRelease = {
-	definition: {
-		contract_version: string
-		release_id: string
-		policy_id: string
-		tenant_id: string
-		organization_id?: string
-		role_key?: string
-		source?: string
-		priority: number
-		dispositions: { low: string; medium: string; high: string; critical: string }
-		created_at: number
-	}
-	key_id: string
-	signature: string
-	active: boolean
-	rollout_percentage: number
-	activated_at?: number
-}
-
-export type GuardDetectorRelease = {
-	definition: {
-		contract_version: string
-		release_id: string
-		detector_id: string
-		tenant_id: string
-		organization_id?: string
-		role_key?: string
-		source?: string
-		priority: number
-		aggregation: string
-		thresholds: { medium: number; high: number; critical: number }
-		rules: Array<Record<string, unknown>>
-		created_at: number
-	}
-	key_id: string
-	signature: string
-	active: boolean
-	rollout_percentage: number
-	activated_at?: number
-}
-
-export type GuardFinding = {
-	finding_id: string
-	decision_id: string
-	tenant_id: string
-	organization_id?: string
-	user_id: string
-	role_key: string
-	device_id?: string
-	source: string
-	session_id: string
-	conversation_revision: string
-	message_id: string
-	verdict: string
-	risk_level: string
-	reason_codes?: string[]
-	allowed_actions: string[]
-	message_digest: string
-	attachment_digest: string
-	context_digest: string
-	policy_revision: string
-	detector_release: string
-	created_at: number
-}
-
-export type GuardFindingListItem = {
-	finding: GuardFinding
-	review_status: "pending" | "reviewed"
-	review_id?: string
-	review_outcome?: string
-	review_reason?: string
-	reviewed_at?: number
-}
-
-function sourceRequest<T>(path: string, method = "GET", input?: Record<string, unknown>) {
-  return projectRequest<T>(`/api/sources/${path}`, input ? {
-    method,
-    headers: sourceMutationHeaders(),
-    body: JSON.stringify(input),
-  } : { method })
 }
 
 export function resourceClient(resource: string) {
@@ -1438,7 +1034,7 @@ export const projectClient = {
     events: (surface: "business" | "governance" | "operations", query: AuditQuery = {}) => projectRequest<AuditPage>(auditQueryPath(surface === "business" ? "events" : surface === "governance" ? "governance/events" : "system/events", query)),
     prepareBusinessExport: (query: AuditQuery) => projectRequest<AuditExportPrepared>("/api/audit/exports", {
       method: "POST",
-      headers: new Headers({ "Idempotency-Key": `domainry-console-audit-${crypto.randomUUID()}` }),
+      headers: new Headers({ "Idempotency-Key": `praxis-console-audit-${crypto.randomUUID()}` }),
       body: JSON.stringify({ format: "csv", filters: { event: query.event, object_key: query.object_key, record_id: query.record_id, actor_id: query.actor_id, role_key: query.role_key, created_from: query.created_from, created_to: query.created_to } }),
     }),
     downloadBusinessExport: (token: string) => projectDownload(`/api/audit/exports/downloads/${encodeURIComponent(token)}`),
@@ -1449,7 +1045,6 @@ export const projectClient = {
   clientPolicies: resourceClient("client-policies"),
   enterpriseSettings: resourceClient("enterprise-settings"),
   assetBindings: resourceClient("asset-bindings"),
-  codeMessageBindings: resourceClient("code-message-bindings"),
   organizations() {
     return projectRequest<SourceRecord[] | null>("/api/identity/organization-units").then((items) => identityResources(items, "organization_unit_id"))
   },
@@ -1629,7 +1224,7 @@ export const projectClient = {
         expected_version: number
       }) => projectRequest<{ item: AccessReviewItem; replayed: boolean }>(`/api/identity/access-review-items/${encodeURIComponent(itemID)}/decision`, {
         method: "POST",
-        body: JSON.stringify({ ...input, idempotency_key: `domainry-console_access-review_${crypto.randomUUID()}` }),
+        body: JSON.stringify({ ...input, idempotency_key: `praxis-console_access-review_${crypto.randomUUID()}` }),
       }),
     },
   },
@@ -1757,87 +1352,13 @@ export const projectClient = {
       method: "POST",
       headers: deliveryCommandHeaders(reason, confirmed),
       body: JSON.stringify({
-        client_id: `domainry-console-delivery-${crypto.randomUUID()}`,
+        client_id: `praxis-console-delivery-${crypto.randomUUID()}`,
         expected_revision: run.revision,
         type: command,
         payload,
       }),
     }),
   },
-  models: {
-    list: () => sourceRequest<{ items: ModelEntry[]; total: number }>("model/models"),
-    create: (input: Record<string, unknown>) => sourceRequest<ModelEntry>("model/models", "POST", input),
-    update: (id: string, input: Record<string, unknown>) => sourceRequest<ModelEntry>(`model/models/${encodeURIComponent(id)}`, "PUT", input),
-    status: (id: string, input: Record<string, unknown>) => sourceRequest<ModelEntry>(`model/models/${encodeURIComponent(id)}/status`, "POST", input),
-  },
-  modelPolicies: {
-    list: () => sourceRequest<{ items: ModelPolicy[]; total: number }>("model/policies"),
-    create: (input: Record<string, unknown>) => sourceRequest<ModelPolicy>("model/policies", "POST", input),
-    update: (id: string, input: Record<string, unknown>) => sourceRequest<ModelPolicy>(`model/policies/${encodeURIComponent(id)}`, "PUT", input),
-    status: (id: string, input: Record<string, unknown>) => sourceRequest<ModelPolicy>(`model/policies/${encodeURIComponent(id)}/status`, "POST", input),
-  },
-  budgets: {
-    list: () => sourceRequest<{ items: Budget[]; total: number }>("usage/budgets"),
-    create: (input: Record<string, unknown>) => sourceRequest<Budget>("usage/budgets", "POST", input),
-    update: (id: string, input: Record<string, unknown>) => sourceRequest<Budget>(`usage/budgets/${encodeURIComponent(id)}`, "PUT", input),
-    status: (id: string, input: Record<string, unknown>) => sourceRequest<Budget>(`usage/budgets/${encodeURIComponent(id)}/status`, "POST", input),
-  },
-  usage: (limit = 100) => projectRequest<{ items: UsageEvent[]; total: number }>(`/api/sources/usage/ledger?limit=${limit}`),
-  usageAnalytics: () => projectRequest<UsageAnalytics>("/api/sources/usage/analytics"),
-  usageExport: (from: string, to: string) => projectDownload(`/api/sources/usage/ledger/export?${new URLSearchParams({ from, to }).toString()}`),
-  secrets: {
-    list: () => sourceRequest<{ items: SecretMetadata[]; total: number }>("secret/secrets"),
-    create: (input: Record<string, unknown>) => sourceRequest<SecretMetadata>("secret/secrets", "POST", input),
-    rotate: (id: string, input: Record<string, unknown>) => sourceRequest<SecretMetadata>(`secret/secrets/${encodeURIComponent(id)}/rotate`, "POST", input),
-    revoke: (id: string, input: Record<string, unknown>) => sourceRequest<SecretMetadata>(`secret/secrets/${encodeURIComponent(id)}/revoke`, "POST", input),
-  },
-  code: {
-    nodes: {
-      list: () => codeRequest<{ items: CodeNodeSummary[] }>("nodes"),
-    },
-    gitProviderConnections: {
-      list: () => codeRequest<{ items: GitProviderConnection[] }>("git-provider-connections"),
-      create: (input: Record<string, unknown>) => codeRequest<GitProviderConnection>("git-provider-connections", "POST", input),
-    },
-    repositories: {
-      list: () => codeRequest<{ items: RepositoryBinding[] }>("repository-bindings"),
-      create: (input: Record<string, unknown>) => codeRequest<RepositoryBinding>("repository-bindings", "POST", input),
-    },
-    blueprints: {
-      list: () => codeRequest<{ items: EnvironmentBlueprint[] }>("environment-blueprints"),
-      create: (input: Record<string, unknown>) => codeRequest<EnvironmentBlueprint>("environment-blueprints", "POST", input),
-    },
-    environments: {
-      list: () => codeRequest<{ items: Environment[] }>("environments"),
-      create: (input: Record<string, unknown>) => codeRequest<Environment>("environments", "POST", input),
-    },
-    workspaces: {
-      command: (input: Record<string, unknown>) => codeRequest<WorkspaceCommandResult>("workspaces/command", "POST", input),
-      connection: (workspaceId: string) => codeRequest<WorkspaceConnection>(`workspaces/${encodeURIComponent(workspaceId)}/connection`),
-    },
-    sessions: {
-      list: () => codeRequest<{ items: SessionIndex[] }>("session-index"),
-    },
-  },
-	guard: {
-		policies: {
-			list: () => guardRequest<{ items: GuardPolicyRelease[] }>("policies"),
-			create: (input: Record<string, unknown>) => guardRequest<GuardPolicyRelease>("policies", "POST", input),
-			activate: (id: string, rolloutPercentage: number) => guardRequest<GuardPolicyRelease>(`policies/${encodeURIComponent(id)}/activate`, "POST", { rollout_percentage: rolloutPercentage }),
-			deactivate: (id: string) => guardRequest<GuardPolicyRelease>(`policies/${encodeURIComponent(id)}/deactivate`, "POST", {}),
-		},
-		detectors: {
-			list: () => guardRequest<{ items: GuardDetectorRelease[] }>("detectors"),
-			create: (input: Record<string, unknown>) => guardRequest<GuardDetectorRelease>("detectors", "POST", input),
-			activate: (id: string, rolloutPercentage: number) => guardRequest<GuardDetectorRelease>(`detectors/${encodeURIComponent(id)}/activate`, "POST", { rollout_percentage: rolloutPercentage }),
-			deactivate: (id: string) => guardRequest<GuardDetectorRelease>(`detectors/${encodeURIComponent(id)}/deactivate`, "POST", {}),
-		},
-		findings: {
-			list: (status = "pending") => guardRequest<{ total: number; items: GuardFindingListItem[] }>(`findings?status=${encodeURIComponent(status)}&limit=100`),
-			review: (id: string, outcome: "approve" | "reject", reason: string) => guardRequest<Record<string, unknown>>(`findings/${encodeURIComponent(id)}/review`, "POST", { outcome, reason }),
-		},
-		feedback: (decisionID: string, kind: "false_positive" | "false_negative" | "confirmed_threat") => guardRequest<Record<string, unknown>>("feedback", "POST", { decision_id: decisionID, kind }),
-	},
 }
 
 export async function searchEnterpriseAssets(query: string, accessibleRoutes: string[]): Promise<EnterpriseAssetSearchResult[]> {
@@ -1847,33 +1368,12 @@ export async function searchEnterpriseAssets(query: string, accessibleRoutes: st
   const searches: Array<Promise<EnterpriseAssetSearchResult[]>> = []
 
   if (routes.has("asset-bindings")) searches.push(projectClient.assetBindings.list(1, 40, query).then((page) => page.items.map((item) => assetResult({
-    id: item.id, kind: "资产绑定", label: textField(item, "name", "asset_type", "id"), description: textField(item, "target_name", "target_id", "scope"), source_owner: "domainry-console", route: "asset-bindings", status: textField(item, "status"),
-  }))))
-  if (routes.has("models")) searches.push(Promise.all([projectClient.models.list(), projectClient.modelPolicies.list()]).then(([models, policies]) => [
-    ...models.items.map((item) => assetResult({ id: item.model_id, kind: "模型", label: item.display_name || item.key, description: `${item.provider} · ${item.provider_model}`, source_owner: "domainry-model", route: "models", status: item.status })),
-    ...policies.items.map((item) => assetResult({ id: item.policy_id, kind: "模型访问策略", label: item.name, description: `${modelPolicyScope(item.scope)} · ${item.allowed_model_ids.length} 个允许模型`, source_owner: "domainry-model", route: "models", status: item.status })),
-  ]))
-  if (routes.has("repositories")) searches.push(projectClient.code.repositories.list().then((page) => page.items.map((item) => assetResult({
-    id: item.repositoryBindingId, kind: "代码库", label: item.displayName, description: item.repositoryPath, source_owner: "domainry-code-control", route: "repositories",
-  }))))
-  if (routes.has("blueprints")) searches.push(projectClient.code.blueprints.list().then((page) => page.items.map((item) => assetResult({
-    id: item.environmentBlueprintId, kind: "环境模板", label: item.displayName, description: `${item.repositoryBindingId} · v${item.version}`, source_owner: "domainry-code-control", route: "blueprints",
-  }))))
-  if (routes.has("environments")) searches.push(projectClient.code.environments.list().then((page) => page.items.map((item) => assetResult({
-    id: item.environmentId, kind: "环境", label: item.displayName, description: `${item.repositoryBindingId} · ${item.organizationId}`, source_owner: "domainry-code-control", route: "environments", status: item.workspaceStatus,
-  }))))
-  if (routes.has("knowledge")) searches.push(projectRequest<KnowledgeLibraryPage>("/knowledge/libraries?limit=40").then((page) => page.items.map((item) => assetResult({
-    id: item.id, kind: "知识库", label: item.name, description: item.description, source_owner: "domainry-knowledge", route: "knowledge", status: item.archived ? "archived" : "active",
+    id: item.id, kind: "资产绑定", label: textField(item, "name", "asset_type", "id"), description: textField(item, "target_name", "target_id", "scope"), source_owner: "praxis-console", route: "asset-bindings", status: textField(item, "status"),
   }))))
   if (routes.has("integrations")) searches.push(searchIntegrationAssets())
   if (routes.has("automations")) searches.push(projectClient.scheduler.definitions().then((page) => page.items.map((item) => assetResult({
     id: item.key, kind: "自动化定义", label: item.name || item.key, description: `${item.schedule_type || "schedule"} · ${item.timezone || "UTC"}`, source_owner: "domainry-scheduler", route: "automations", status: item.status,
   }))))
-  if (routes.has("guard")) searches.push(Promise.all([projectClient.guard.policies.list(), projectClient.guard.detectors.list()]).then(([policies, detectors]) => [
-    ...policies.items.map((item) => assetResult({ id: item.definition.policy_id, kind: "Guard 策略", label: item.definition.policy_id, description: `${item.definition.release_id} · priority ${item.definition.priority}`, source_owner: "domainry-guard", route: "guard", status: item.active ? "active" : "inactive" })),
-    ...detectors.items.map((item) => assetResult({ id: item.definition.detector_id, kind: "Guard 检测器", label: item.definition.detector_id, description: `${item.definition.release_id} · ${item.definition.aggregation}`, source_owner: "domainry-guard", route: "guard", status: item.active ? "active" : "inactive" })),
-  ]))
-
   const settled = await Promise.allSettled(searches)
   return settled.flatMap((result) => result.status === "fulfilled" ? result.value : [])
     .filter((item) => `${item.kind} ${item.label} ${item.description} ${item.source_owner} ${item.id}`.toLocaleLowerCase().includes(needle))
@@ -1905,11 +1405,6 @@ function textField(value: Record<string, unknown>, ...keys: string[]) {
     if (text) return text
   }
   return ""
-}
-
-function modelPolicyScope(scope: ModelPolicy["scope"]) {
-  const values = Object.entries(scope).filter(([, value]) => value).map(([key, value]) => `${key}=${value}`)
-  return values.length ? values.join(" · ") : "企业全局"
 }
 
 function assetSearchRank(item: EnterpriseAssetSearchResult, needle: string) {

@@ -6,7 +6,7 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-FROM golang:1.26-alpine AS backend-build
+FROM golang:1.27.4-alpine AS backend-build
 RUN apk add --no-cache git
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -17,10 +17,10 @@ RUN --mount=type=secret,id=github_token,required=true \
     && GOPRIVATE=github.com/domainry/* go mod download \
     && rm -f "${HOME}/.gitconfig"
 COPY backend/ ./backend/
-ARG DOMAINRY_CONSOLE_VERSION=development
+ARG PRAXIS_CONSOLE_VERSION=development
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg/mod \
-    GOWORK=off CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags "-s -w -X main.version=${DOMAINRY_CONSOLE_VERSION}" -o /out/domainry-console ./backend/cmd/console
+    GOWORK=off CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags "-s -w -X main.version=${PRAXIS_CONSOLE_VERSION}" -o /out/praxis-console ./backend/cmd/console
 
 FROM alpine:3.22 AS frontend-package
 WORKDIR /frontend
@@ -36,7 +36,7 @@ RUN apk add --no-cache ca-certificates \
     && mkdir -p /app/bin /app/backend /app/frontend /app/data \
     && chown -R 10001:10001 /app
 WORKDIR /app
-COPY --from=backend-build /out/domainry-console /app/bin/domainry-console
+COPY --from=backend-build /out/praxis-console /app/bin/praxis-console
 COPY --from=frontend-package /out/source-owned-app.tar /app/frontend/source-owned-app.tar
 COPY backend/model.json /app/backend/model.json
 ENV APP_ENV=production \
@@ -46,6 +46,6 @@ ENV APP_ENV=production \
     APP_LOCALE=zh-CN
 EXPOSE 31800
 USER 10001:10001
-ENTRYPOINT ["/app/bin/domainry-console"]
+ENTRYPOINT ["/app/bin/praxis-console"]
 HEALTHCHECK --interval=10s --timeout=2s --retries=6 CMD wget -q -O /dev/null http://127.0.0.1:31800/ready || exit 1
 

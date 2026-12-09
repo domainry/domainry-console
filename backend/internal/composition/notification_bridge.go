@@ -3,9 +3,9 @@ package composition
 import (
 	"context"
 
-	"github.com/domainry/domainry-console/backend/internal/codeevents"
 	"github.com/domainry/domainry-notification-sdk"
 	"github.com/domainry/domainry-notification-sdk/modulehost"
+	"github.com/domainry/praxis-console/backend/internal/codeevents"
 )
 
 type notificationFactoryBridge struct {

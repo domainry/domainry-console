@@ -1,5 +1,6 @@
 import { setProjectSession } from "./project-client"
 import { readHTTPErrorResponse, type HTTPErrorResponse } from "./http-error"
+import { clearSourceModuleSessions } from "./modules/transport"
 
 const API_ORIGIN = (import.meta.env.VITE_DOMAINRY_API_ORIGIN ?? "").replace(/\/$/, "")
 
@@ -280,6 +281,7 @@ export const authClient = {
     if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`
     if (session?.tenant_id) headers["X-Tenant-ID"] = session.tenant_id
     try {
+      await clearSourceModuleSessions()
       const response = await fetch(`${API_ORIGIN}/api/auth/logout`, {
         method: "POST",
         credentials: "include",

@@ -21,34 +21,15 @@ import (
 )
 
 const (
-	ContractVersion = "domainry-console-code-event-v1"
+	ContractVersion = "praxis-console-code-event-v1"
 	Owner           = "console-code-events"
 	ActionKey       = "console.code_events.publish"
 	RoutePath       = "/console-code-events/v1/events"
 )
 
 type Bridge struct {
-	mu               sync.RWMutex
-	publisher        notificationsdk.Publisher
-	sessionProjector SessionProjector
-}
-
-type SessionProjection struct {
-	SourceEventID   string
-	TenantID        string
-	OrganizationID  string
-	RecipientUserID string
-	RecipientRole   string
-	WorkspaceID     string
-	SessionID       string
-	Status          string
-	LastRunID       string
-	LastRunAt       int64
-	UsageReference  string
-}
-
-type SessionProjector interface {
-	ProjectCodeSession(context.Context, SessionProjection) error
+	mu        sync.RWMutex
+	publisher notificationsdk.Publisher
 }
 
 func (bridge *Bridge) Bind(publisher notificationsdk.Publisher) error {
@@ -57,16 +38,6 @@ func (bridge *Bridge) Bind(publisher notificationsdk.Publisher) error {
 	}
 	bridge.mu.Lock()
 	bridge.publisher = publisher
-	bridge.mu.Unlock()
-	return nil
-}
-
-func (bridge *Bridge) BindSessionProjector(projector SessionProjector) error {
-	if bridge == nil || projector == nil {
-		return fmt.Errorf("Code Session projector is required")
-	}
-	bridge.mu.Lock()
-	bridge.sessionProjector = projector
 	bridge.mu.Unlock()
 	return nil
 }
@@ -84,30 +55,13 @@ func (bridge *Bridge) Publish(ctx context.Context, intent notificationcontract.N
 	return publisher.PublishIntent(ctx, intent)
 }
 
-func (bridge *Bridge) ProjectSession(ctx context.Context, projection SessionProjection) error {
-	if bridge == nil {
-		return fmt.Errorf("Code Session projector is unavailable")
-	}
-	bridge.mu.RLock()
-	projector := bridge.sessionProjector
-	bridge.mu.RUnlock()
-	if projector == nil {
-		return fmt.Errorf("Code Session projector is unavailable")
-	}
-	return projector.ProjectCodeSession(ctx, projection)
-}
-
 func Action() actioncontract.ActionDefinition {
 	return actioncontract.ActionDefinition{
 		Key: ActionKey, Owner: "module:" + Owner, SourceKind: "module_http",
 		CapabilityKey: "console.code_events", CapabilityLabel: "编码事件", OperationKey: "publish", OperationLabel: "发布编码事件", Label: "发布编码生命周期事件",
-		Exposures:     []actioncontract.Exposure{actioncontract.ExposurePublic},
-		Authorization: actioncontract.Authorization{Strategy: actioncontract.AuthorizationAuthenticated},
-		Permission: &actioncontract.PermissionDefinition{
-			Key: ActionKey, Owner: "module:" + Owner, ModuleKey: "code", GroupKey: "code_events",
-			ResourceKey: "console.code_events", OperationKey: "publish", Label: "发布编码生命周期事件", Category: "编码环境",
-			GrantMode: actioncontract.PermissionGrantDirect, ScopeKind: actioncontract.PermissionScopeNone,
-			DefaultLocale: "zh-CN", LifecycleStatus: actioncontract.LifecycleActive,
+		Exposures: []actioncontract.Exposure{actioncontract.ExposurePublic},
+		Authorization: actioncontract.Authorization{
+			Strategy: actioncontract.AuthorizationSigned, PolicyKey: ActionKey, Audiences: []string{"praxis-console"},
 		},
 		HTTP:        &actioncontract.HTTPBinding{Method: http.MethodPost, RouteTemplate: RoutePath},
 		EffectClass: actioncontract.EffectWrite, RiskLevel: actioncontract.RiskMedium, IdempotencyDecision: "source_event_id",
@@ -186,7 +140,7 @@ func (request PublishRequest) normalized(tenantID string) (PublishRequest, time.
 		return PublishRequest{}, time.Time{}, fmt.Errorf("code event is incomplete")
 	}
 	switch request.EventType {
-	case "code.run.created", "code.run.completed", "code.run.cancelled":
+	case "code.run.completed", "code.run.cancelled":
 	case "code.run.failed":
 		if request.ErrorCode == "" {
 			return PublishRequest{}, time.Time{}, fmt.Errorf("failed code event requires error_code")
@@ -203,27 +157,6 @@ func (request PublishRequest) normalized(tenantID string) (PublishRequest, time.
 		return PublishRequest{}, time.Time{}, fmt.Errorf("code event occurred_at is invalid")
 	}
 	return request, occurredAt, nil
-}
-
-func (request PublishRequest) projection(tenantID string) (SessionProjection, error) {
-	request, occurredAt, err := request.normalized(tenantID)
-	if err != nil {
-		return SessionProjection{}, err
-	}
-	status := "active"
-	usageReference := ""
-	if request.EventType == "code.run.completed" || request.EventType == "code.run.cancelled" {
-		status = "idle"
-		usageReference = "usage-ledger:run=" + request.RunID
-	} else if request.EventType == "code.run.failed" {
-		status = "failed"
-		usageReference = "usage-ledger:run=" + request.RunID
-	}
-	return SessionProjection{
-		SourceEventID: request.SourceEventID, TenantID: strings.TrimSpace(tenantID), OrganizationID: request.OrganizationID,
-		RecipientUserID: request.RecipientUserID, RecipientRole: request.RecipientRole, WorkspaceID: request.WorkspaceID,
-		SessionID: request.SessionID, Status: status, LastRunID: request.RunID, LastRunAt: occurredAt.UnixMilli(), UsageReference: usageReference,
-	}, nil
 }
 
 func (request PublishRequest) intent(tenantID string, sessionURLBase *url.URL) (notificationcontract.NotificationIntent, error) {
@@ -295,22 +228,6 @@ func (adapter *Adapter) publish(writer http.ResponseWriter, request *http.Reques
 		return
 	}
 	tenantID := strings.TrimSpace(identity.Principal.TenantID)
-	projection, err := input.projection(tenantID)
-	if err != nil {
-		writeError(writer, http.StatusBadRequest, "console.code_event_invalid")
-		return
-	}
-	if err := adapter.bridge.ProjectSession(request.Context(), projection); err != nil {
-		writeError(writer, http.StatusServiceUnavailable, "console.code_session_projection_unavailable")
-		return
-	}
-	if strings.TrimSpace(input.EventType) == "code.run.created" {
-		writer.Header().Set("Content-Type", "application/json")
-		writer.Header().Set("Cache-Control", "no-store")
-		writer.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(writer).Encode(map[string]any{"source_event_id": projection.SourceEventID, "session_indexed": true})
-		return
-	}
 	intent, err := input.intent(tenantID, adapter.sessionURLBase)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, "console.code_event_invalid")

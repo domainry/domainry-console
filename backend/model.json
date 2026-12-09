@@ -2,7 +2,7 @@
   "schema_version": "1",
   "project": {
     "key": "domainry_console",
-    "name": "Domainry Console",
+    "name": "Praxis Console",
     "default_locale": "zh-CN",
     "time_zone": "Asia/Shanghai",
     "initial_tenant_administrator_role": "console_administrator"
@@ -24,7 +24,7 @@
     },
     "device_registration": {
       "name": "Device Registration",
-      "description": "A user-owned Desktop, Mobile or Web installation registered with Domainry Console.",
+      "description": "A user-owned Desktop, Mobile or Web installation registered with Praxis Console.",
       "fields": {
         "display_name": "text!;max_length=120",
         "platform": "select![desktop|mobile|web]",
@@ -93,25 +93,12 @@
       },
       "capabilities": {"create": true, "read": true, "update": true, "delete": true, "import": false, "export": true},
       "direct_grant_capabilities": {"create": true, "read": true, "update": true, "delete": true, "import": false, "export": true}
-    },
-    "code_message_binding": {
-      "name": "Code Message Binding",
-      "description": "An exact Console-owned authorization for one Identity application-service subject and source to submit messages to one Code Workspace.",
-      "fields": {
-        "binding_key": "text!;unique;max_length=80",
-        "service_subject_id": "text!;max_length=256",
-        "source": "select![agent|automation|integration]",
-        "workspace_id": "text!;max_length=256",
-        "status": "select![active|disabled]=active"
-      },
-      "capabilities": {"create": true, "read": true, "update": true, "delete": true, "import": false, "export": true},
-      "direct_grant_capabilities": {"create": true, "read": true, "update": true, "delete": true, "import": false, "export": true}
     }
   },
   "roles": {
     "console_administrator": {
       "name": "Console administrator",
-      "description": "Administers the shared Domainry Console capabilities for one tenant.",
+      "description": "Administers the shared Praxis Console capabilities for one tenant.",
       "audience": "user",
       "assignment_mode": "manual",
       "risk_level": "privileged",
@@ -122,7 +109,6 @@
         "role_module_release.create;all", "role_module_release.read;all", "role_module_release.update;all", "role_module_release.delete;all", "role_module_release.export;all",
         "client_policy.create;all", "client_policy.read;all", "client_policy.update;all", "client_policy.delete;all", "client_policy.export;all",
         "asset_binding.create;all", "asset_binding.read;all", "asset_binding.update;all", "asset_binding.delete;all", "asset_binding.export;all",
-        "code_message_binding.create;all", "code_message_binding.read;all", "code_message_binding.update;all", "code_message_binding.delete;all", "code_message_binding.export;all",
         "auth.providers.setup_check;all", "auth.providers.setup;all",
         "identity.organization_units.list;all", "identity.organization_units.get;all", "identity.organization_units.versions;all", "identity.organization_units.create;all", "identity.organization_units.validate;all", "identity.organization_units.update;all",
         "identity.users.list;all", "identity.users.search;all", "identity.accounts.search;all", "identity.users.get;all", "identity.users.deletion_impact;all", "identity.users.disable_impact;all", "identity.users.versions;all", "identity.users.create;all", "identity.users.invite;all", "identity.users.invitation_resend;all", "identity.users.validate;all", "identity.users.update;all", "identity.users.delete;all", "identity.users.archive;all", "identity.users.disable;all", "identity.users.enable;all", "identity.users.security_get;all", "identity.users.effective_access;all", "identity.users.unlock;all", "identity.users.force_logout;all", "identity.users.mfa_revoke;all",
@@ -156,11 +142,7 @@
         "code.sessions.list;all", "code.sessions.get;all", "code.sessions.upsert;all",
         "code.workspaces.manage;all", "code.connections.get;all", "code.agent.prompt;all",
         "code.snapshots.list;all", "code.snapshots.get;all", "code.snapshots.create;all", "code.snapshots.delete;all",
-        "code.approvals.resolve;all",
-        "guard.policies.list;all", "guard.policies.create;all", "guard.policies.activate;all", "guard.policies.deactivate;all",
-        "guard.detectors.list;all", "guard.detectors.create;all", "guard.detectors.activate;all", "guard.detectors.deactivate;all",
-        "guard.findings.list;all", "guard.findings.get;all", "guard.findings.review;all",
-        "guard.decisions.get;all", "guard.feedback.create;all"
+        "code.approvals.resolve;all"
       ]
     },
     "engineer": {

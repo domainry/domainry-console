@@ -62,7 +62,7 @@ describe.runIf(Boolean(runtimeOrigin && credentialPath))("real Runtime foundatio
     await user.type(screen.getByLabelText("确认新密码"), "Verified@2026!")
     await user.click(screen.getByRole("button", { name: "更新密码并继续" }))
 
-    expect(await screen.findByText(/已连接 Domainry Console/)).toBeInTheDocument()
+    expect(await screen.findByText(/已连接 Praxis Console/)).toBeInTheDocument()
     const passwordChanges = requests.filter(({ path }) => path === "/api/auth/change-password")
     expect(passwordChanges).toHaveLength(1)
     expect(passwordChanges[0].method).toBe("POST")
@@ -76,7 +76,7 @@ describe.runIf(Boolean(runtimeOrigin && credentialPath))("real Runtime foundatio
 
     cleanup()
     render(<App />)
-    expect(await screen.findByText(/已连接 Domainry Console/)).toBeInTheDocument()
+    expect(await screen.findByText(/已连接 Praxis Console/)).toBeInTheDocument()
     expect(requests.filter(({ path }) => path === "/api/auth/refresh").length).toBeGreaterThanOrEqual(2)
 
     await user.click(screen.getByRole("button", { name: "用户菜单" }))

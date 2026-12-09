@@ -11,7 +11,7 @@ vi.mock("@/project-client", () => ({
         contract_version: "2",
         observed_at: "2030-01-02T03:04:05Z",
         runtime_id: "runtime-1",
-        identity: { service_name: "domainry-console" },
+        identity: { service_name: "praxis-console" },
         owners: [{
           descriptor: {
             contract_version: "2",
@@ -38,16 +38,6 @@ vi.mock("@/project-client", () => ({
         collection_errors: [],
       })),
     },
-    usageAnalytics: vi.fn(async () => ({
-      period_start: "2030-01-01T00:00:00Z",
-      period_end: "2030-02-01T00:00:00Z",
-      as_of: "2030-01-02T03:04:05Z",
-      totals: { event_count: 7, input_tokens: 100, output_tokens: 20, cost_micros: 1200, reserved_micros: 300 },
-      forecast_cost_micros: 5000,
-      anomalies: [],
-      daily: [],
-      allocations: [],
-    })),
   },
 }))
 
@@ -60,18 +50,14 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe("Analytics source-owner drill-down", () => {
-  it("routes Usage metrics to the immutable ledger and Monitoring metrics to snapshot evidence", async () => {
-    const navigate = vi.fn()
+describe("Monitoring source-owner drill-down", () => {
+  it("renders only Monitoring evidence and drills into the owner snapshot", async () => {
     const user = userEvent.setup()
-    render(<AnalyticsPage onNavigate={navigate} />)
+    render(<AnalyticsPage />)
 
-    const usageMetric = await screen.findByRole("button", { name: /模型调用：7，查看 domainry-usage 证据/ })
-    await user.click(usageMetric)
-    expect(navigate).toHaveBeenCalledWith("usage")
-
-    const monitoringMetric = screen.getByRole("button", { name: /Owner：1，查看 domainry-monitoring 证据/ })
+    const monitoringMetric = await screen.findByRole("button", { name: /Owner：1，查看 domainry-monitoring 证据/ })
     await user.click(monitoringMetric)
     expect(document.getElementById("monitoring-owners")?.scrollIntoView).toHaveBeenCalled()
+    expect(screen.queryByText("模型用量与成本")).not.toBeInTheDocument()
   })
 })

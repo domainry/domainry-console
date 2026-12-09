@@ -1,8 +1,8 @@
-# Domainry Console 产品边界
+# Praxis Console 产品边界
 
 ## 第一阶段目标
 
-`domainry-console` 提供跨职业共享的身份与平台能力。它不承载编码 Runtime、客服流程、销售流程或经营驾驶舱。
+`praxis-console` 提供跨职业共享的身份与平台能力。它不承载编码 Runtime、客服流程、销售流程或经营驾驶舱。
 
 ## 真实参与者与权限边界
 

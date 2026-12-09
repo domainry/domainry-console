@@ -1,0 +1,356 @@
+import type { IdentitySession } from "../auth-client"
+import {
+  parseModuleCatalog,
+  type ConsoleModuleAPIBinding,
+  type ConsoleModuleCatalog,
+  type ConsoleSourceModule,
+  type SourceModuleBrokerRequest,
+} from "./contracts"
+
+const API_ORIGIN = (import.meta.env.VITE_DOMAINRY_API_ORIGIN ?? "").replace(/\/$/, "")
+const SHELL_ORIGIN = window.location.origin
+const NativeHeaders = globalThis.Headers
+const NativeURL = globalThis.URL
+const NativeTextEncoder = globalThis.TextEncoder
+const nativeHeaderSet = Headers.prototype.set
+const nativeHeaderForEach = Headers.prototype.forEach
+const nativeHeaderGet = Headers.prototype.get
+const nativeFetch = globalThis.fetch.bind(globalThis)
+const nativeResponseText = Response.prototype.text
+const nativeEncodeURIComponent = globalThis.encodeURIComponent
+const nativeJSONParse = JSON.parse
+const nativeJSONStringify = JSON.stringify
+const nativeDateNow = Date.now
+const nativeDateParse = Date.parse
+const nativeBtoa = globalThis.btoa.bind(globalThis)
+const nativeAtob = globalThis.atob.bind(globalThis)
+const nativeGetRandomValues = globalThis.crypto?.getRandomValues?.bind(globalThis.crypto)
+const nativeDigest = globalThis.crypto?.subtle?.digest?.bind(globalThis.crypto.subtle)
+const allowedModuleHeaders = new Set([
+  "accept",
+  "content-type",
+  "idempotency-key",
+  "if-match",
+  "x-operation-confirmation",
+  "x-operation-reason",
+])
+const targetSessions = new Map<string, TargetSession>()
+const pendingTargetSessions = new Map<string, Promise<TargetSession>>()
+let targetSessionGeneration = 0
+
+type TargetSession = {
+  accessToken: string
+  expiresAt: number
+  tenantID: string
+  audience: string
+  browserSessionPath: string
+}
+
+export async function fetchModuleCatalog(session: IdentitySession): Promise<ConsoleModuleCatalog> {
+  const headers = new NativeHeaders()
+  nativeHeaderSet.call(headers, "Accept", "application/json")
+  nativeHeaderSet.call(headers, "Authorization", `Bearer ${session.access_token}`)
+  const response = await nativeFetch(`${API_ORIGIN}/api/console/modules`, {
+    method: "GET",
+    headers,
+    cache: "no-store",
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+  })
+  if (!response.ok || mediaType(response) !== "application/json") throw new Error("console.module_catalog_unavailable")
+  const declared = Number(nativeHeaderGet.call(response.headers, "Content-Length"))
+  if (Number.isFinite(declared) && declared > 256 * 1024) throw new Error("console.module_catalog_invalid")
+  const text = await nativeResponseText.call(response)
+  if (new NativeTextEncoder().encode(text).byteLength > 256 * 1024) throw new Error("console.module_catalog_invalid")
+  try {
+    return parseModuleCatalog(nativeJSONParse(text) as unknown)
+  } catch {
+    throw new Error("console.module_catalog_invalid")
+  }
+}
+
+export async function sourceModuleRequest(
+  session: IdentitySession,
+  module: ConsoleSourceModule,
+  input: SourceModuleBrokerRequest,
+): Promise<Response> {
+  const binding = module.api_bindings.find((candidate) => candidate.audience === input.audience)
+  const prepared = prepareModuleRequest(binding, input)
+  const targetSession = await targetAccessSession(session, binding!)
+  let response = await sendModuleRequest(prepared, targetSession.accessToken)
+  if (response.status !== 401) return response
+
+  const renewed = await renewTargetSession(session, binding!)
+  response = await sendModuleRequest(prepared, renewed.accessToken)
+  return response
+}
+
+export async function clearSourceModuleSessions(): Promise<void> {
+  const paths = [...new Set([...targetSessions.values()].map((session) => session.browserSessionPath))]
+  targetSessions.clear()
+  pendingTargetSessions.clear()
+  targetSessionGeneration += 1
+  await Promise.allSettled(paths.map(logoutTargetSession))
+}
+
+function logoutTargetSession(path: string): Promise<Response> {
+  return nativeFetch(`${API_ORIGIN}${path}/logout`, {
+    method: "POST",
+    headers: targetJSONHeaders(),
+    body: "{}",
+    cache: "no-store",
+    credentials: "include",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    keepalive: true,
+  })
+}
+
+function prepareModuleRequest(binding: ConsoleModuleAPIBinding | undefined, input: SourceModuleBrokerRequest) {
+  const method = (input.init?.method ?? "GET").toUpperCase()
+  if (!binding || !binding.methods.some((candidate) => candidate === method)) throw new Error("console.module_request_denied")
+  if (typeof input.path !== "string" || input.path.length > 4096 || /[\\\u0000\r\n#]/.test(input.path) || /%(?:25|2e|2f|5c)/i.test(input.path)) {
+    throw new Error("console.module_request_denied")
+  }
+  const target = new NativeURL(input.path, SHELL_ORIGIN)
+  if (target.origin !== SHELL_ORIGIN || target.username || target.password || !binding.path_prefixes.some((prefix) => target.pathname.startsWith(prefix))) {
+    throw new Error("console.module_request_denied")
+  }
+  const configuredOrigin = new NativeURL(API_ORIGIN || SHELL_ORIGIN, SHELL_ORIGIN)
+  if (configuredOrigin.origin !== SHELL_ORIGIN) throw new Error("console.module_request_denied")
+  if (input.init?.body != null && (typeof input.init.body !== "string" || new NativeTextEncoder().encode(input.init.body).byteLength > 128 * 1024)) {
+    throw new Error("console.module_request_denied")
+  }
+  const sourceHeaders = new NativeHeaders(input.init?.headers)
+  const headers = new NativeHeaders()
+  let denied = false
+  nativeHeaderForEach.call(sourceHeaders, (value: string, name: string) => {
+    if (!allowedModuleHeaders.has(name.toLowerCase()) || /[\u0000\r\n]/.test(value)) {
+      denied = true
+      return
+    }
+    nativeHeaderSet.call(headers, name, value)
+  })
+  if (denied) throw new Error("console.module_request_denied")
+  return {
+    target: `${API_ORIGIN}${target.pathname}${target.search}`,
+    method,
+    headers,
+    body: input.init?.body as string | undefined,
+    signal: input.init?.signal,
+  }
+}
+
+async function sendModuleRequest(prepared: ReturnType<typeof prepareModuleRequest>, accessToken: string): Promise<Response> {
+  const headers = new NativeHeaders(prepared.headers)
+  nativeHeaderSet.call(headers, "Authorization", `Bearer ${accessToken}`)
+  return nativeFetch(prepared.target, {
+    method: prepared.method,
+    headers,
+    body: prepared.body,
+    signal: prepared.signal,
+    cache: "no-store",
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+  })
+}
+
+async function targetAccessSession(session: IdentitySession, binding: ConsoleModuleAPIBinding): Promise<TargetSession> {
+  const key = targetSessionKey(session, binding)
+  const current = targetSessions.get(key)
+  if (current && current.expiresAt > nativeDateNow() + 30_000) return current
+  return serializeTargetSession(key, async () => {
+    const generation = targetSessionGeneration
+    const latest = targetSessions.get(key)
+    if (latest && latest.expiresAt > nativeDateNow() + 30_000) return latest
+    if (latest) {
+      try {
+        return await refreshTargetSession(key, session, binding, generation)
+      } catch {
+        targetSessions.delete(key)
+      }
+    }
+    return authorizeTargetSession(key, session, binding, generation)
+  })
+}
+
+async function renewTargetSession(session: IdentitySession, binding: ConsoleModuleAPIBinding): Promise<TargetSession> {
+  const key = targetSessionKey(session, binding)
+  return serializeTargetSession(key, async () => {
+    const generation = targetSessionGeneration
+    try {
+      return await refreshTargetSession(key, session, binding, generation)
+    } catch {
+      targetSessions.delete(key)
+      return authorizeTargetSession(key, session, binding, generation)
+    }
+  })
+}
+
+function serializeTargetSession(key: string, operation: () => Promise<TargetSession>): Promise<TargetSession> {
+  const pending = pendingTargetSessions.get(key)
+  if (pending) return pending
+  const current = operation()
+  pendingTargetSessions.set(key, current)
+  void current.then(clear, clear)
+  return current
+
+  function clear() {
+    if (pendingTargetSessions.get(key) === current) pendingTargetSessions.delete(key)
+  }
+}
+
+async function authorizeTargetSession(key: string, session: IdentitySession, binding: ConsoleModuleAPIBinding, generation: number): Promise<TargetSession> {
+  if (!nativeGetRandomValues || !nativeDigest) throw new Error("console.module_browser_crypto_unavailable")
+  const verifier = randomBase64URL(32)
+  const state = randomBase64URL(32)
+  const challenge = base64URL(new Uint8Array(await nativeDigest("SHA-256", new NativeTextEncoder().encode(verifier))))
+  const callbackURL = `${SHELL_ORIGIN}${binding.browser_session_path}/callback`
+  const authorizationURL = `${API_ORIGIN}/api/auth/authorize?client_id=${nativeEncodeURIComponent(binding.audience)}` +
+    `&redirect_uri=${nativeEncodeURIComponent(callbackURL)}&state=${nativeEncodeURIComponent(state)}` +
+    `&code_challenge=${nativeEncodeURIComponent(challenge)}&code_challenge_method=S256`
+  const authorization = await nativeFetch(authorizationURL, {
+    method: "GET",
+    cache: "no-store",
+    credentials: "include",
+    redirect: "follow",
+    referrerPolicy: "no-referrer",
+  })
+  const code = authorizationCode(authorization, callbackURL, state)
+  const exchange = await nativeFetch(`${API_ORIGIN}${binding.browser_session_path}/code/exchange`, {
+    method: "POST",
+    headers: targetJSONHeaders(),
+    body: nativeJSONStringify({ code, return_url: callbackURL, code_verifier: verifier }),
+    cache: "no-store",
+    credentials: "include",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+  })
+  const target = await parseTargetSession(exchange, session.tenant_id, binding)
+  await rejectStaleTargetSession(generation, binding.browser_session_path)
+  targetSessions.set(key, target)
+  return target
+}
+
+async function refreshTargetSession(key: string, session: IdentitySession, binding: ConsoleModuleAPIBinding, generation: number): Promise<TargetSession> {
+  const response = await nativeFetch(`${API_ORIGIN}${binding.browser_session_path}/refresh`, {
+    method: "POST",
+    headers: targetJSONHeaders(),
+    body: "{}",
+    cache: "no-store",
+    credentials: "include",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+  })
+  const target = await parseTargetSession(response, session.tenant_id, binding)
+  await rejectStaleTargetSession(generation, binding.browser_session_path)
+  targetSessions.set(key, target)
+  return target
+}
+
+async function rejectStaleTargetSession(generation: number, browserSessionPath: string): Promise<void> {
+  if (generation === targetSessionGeneration) return
+  try {
+    await logoutTargetSession(browserSessionPath)
+  } catch {
+    // The session is already inaccessible to the shell; the target refresh cookie remains path-scoped.
+  }
+  throw new Error("console.module_session_cancelled")
+}
+
+function authorizationCode(response: Response, callbackURL: string, expectedState: string): string {
+  if (response.status !== 204 || !response.url) throw new Error("console.module_authorization_failed")
+  const expected = new NativeURL(callbackURL)
+  const returned = new NativeURL(response.url)
+  const code = returned.searchParams.getAll("code")
+  const state = returned.searchParams.getAll("state")
+  if (returned.origin !== expected.origin || returned.pathname !== expected.pathname || returned.hash ||
+      [...returned.searchParams.keys()].length !== 2 || code.length !== 1 || state.length !== 1 || state[0] !== expectedState ||
+      !boundedOpaque(code[0], 1, 2048) || !boundedOpaque(state[0], 1, 512)) {
+    throw new Error("console.module_authorization_failed")
+  }
+  return code[0]
+}
+
+async function parseTargetSession(response: Response, tenantID: string, binding: ConsoleModuleAPIBinding): Promise<TargetSession> {
+  if (!response.ok || mediaType(response) !== "application/json") throw new Error("console.module_session_failed")
+  const declared = Number(nativeHeaderGet.call(response.headers, "Content-Length"))
+  if (Number.isFinite(declared) && declared > 128 * 1024) throw new Error("console.module_session_invalid")
+  const text = await nativeResponseText.call(response)
+  if (new NativeTextEncoder().encode(text).byteLength > 128 * 1024) throw new Error("console.module_session_invalid")
+  let value: unknown
+  try {
+    value = nativeJSONParse(text) as unknown
+  } catch {
+    throw new Error("console.module_session_invalid")
+  }
+  if (!record(value) || value.tenant_id !== tenantID || !boundedOpaque(value.access_token, 32, 16 * 1024) ||
+      !boundedOpaque(value.session_id, 1, 512) || typeof value.expires_at !== "string") {
+    throw new Error("console.module_session_invalid")
+  }
+  const expiresAt = nativeDateParse(value.expires_at)
+  if (!Number.isFinite(expiresAt) || expiresAt <= nativeDateNow() + 5_000) throw new Error("console.module_session_invalid")
+  validateTargetToken(value.access_token, tenantID, binding.audience)
+  return {
+    accessToken: value.access_token,
+    expiresAt,
+    tenantID,
+    audience: binding.audience,
+    browserSessionPath: binding.browser_session_path,
+  }
+}
+
+function validateTargetToken(token: string, tenantID: string, audience: string): void {
+  const parts = token.split(".")
+  if (parts.length !== 3 || !parts.every((part) => /^[A-Za-z0-9_-]+$/.test(part))) throw new Error("console.module_session_invalid")
+  let claims: unknown
+  try {
+    const normalized = parts[1].replace(/-/g, "+").replace(/_/g, "/")
+    const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
+    claims = nativeJSONParse(nativeAtob(padded)) as unknown
+  } catch {
+    throw new Error("console.module_session_invalid")
+  }
+  if (!record(claims) || claims.aud !== audience || claims.tenant_id !== tenantID ||
+      typeof claims.exp !== "number" || !Number.isSafeInteger(claims.exp) || claims.exp * 1000 <= nativeDateNow() + 5_000) {
+    throw new Error("console.module_session_invalid")
+  }
+}
+
+function targetSessionKey(session: IdentitySession, binding: ConsoleModuleAPIBinding): string {
+  if (!boundedOpaque(session.session_id, 1, 512) || !boundedOpaque(session.tenant_id, 1, 255)) throw new Error("console.module_session_invalid")
+  return `${session.session_id}\u0000${session.tenant_id}\u0000${binding.audience}`
+}
+
+function targetJSONHeaders(): Headers {
+  const headers = new NativeHeaders()
+  nativeHeaderSet.call(headers, "Accept", "application/json")
+  nativeHeaderSet.call(headers, "Content-Type", "application/json")
+  return headers
+}
+
+function randomBase64URL(size: number): string {
+  const value = new Uint8Array(size)
+  nativeGetRandomValues!(value)
+  return base64URL(value)
+}
+
+function base64URL(value: Uint8Array): string {
+  let binary = ""
+  value.forEach((byte) => { binary += String.fromCharCode(byte) })
+  return nativeBtoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+}
+
+function boundedOpaque(value: unknown, minimum: number, maximum: number): value is string {
+  return typeof value === "string" && value.length >= minimum && value.length <= maximum && value.trim() === value && !/[\u0000-\u0020\u007f]/.test(value)
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function mediaType(response: Response): string {
+  return nativeHeaderGet.call(response.headers, "Content-Type")?.split(";", 1)[0]?.trim().toLowerCase() ?? ""
+}

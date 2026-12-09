@@ -55,33 +55,6 @@ var resources = map[string]resourceDefinition{
 		objectKey:    "asset_binding",
 		searchFields: []string{"binding_key", "asset_type", "source_owner", "resource_id"},
 	},
-	"code-message-bindings": {
-		objectKey:    "code_message_binding",
-		searchFields: []string{"service_subject_id", "source", "workspace_id"},
-		derive: func(fields map[string]any) error {
-			serviceSubjectID, subjectPresent := fields["service_subject_id"].(string)
-			source, sourcePresent := fields["source"].(string)
-			workspaceID, workspacePresent := fields["workspace_id"].(string)
-			if !subjectPresent && !sourcePresent && !workspacePresent {
-				delete(fields, "binding_key")
-				return nil
-			}
-			serviceSubjectID = strings.TrimSpace(serviceSubjectID)
-			source = strings.TrimSpace(source)
-			workspaceID = strings.TrimSpace(workspaceID)
-			if serviceSubjectID == "" || source == "" || workspaceID == "" {
-				return errors.New("service_subject_id, source and workspace_id must be supplied together")
-			}
-			if source != "agent" && source != "automation" && source != "integration" {
-				return errors.New("source is invalid")
-			}
-			fields["service_subject_id"] = serviceSubjectID
-			fields["source"] = source
-			fields["workspace_id"] = workspaceID
-			fields["binding_key"] = fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(serviceSubjectID+"\x00"+source+"\x00"+workspaceID)))
-			return nil
-		},
-	},
 }
 
 func (application *handler) list(response http.ResponseWriter, request *http.Request) {
@@ -231,7 +204,7 @@ func prepareDeviceRegistration(fields map[string]any) error {
 	if err != nil {
 		return err
 	}
-	message := fmt.Sprintf("%s\ndomainry-console-device-registration-v1\n%d", encoded, proof.IssuedAt)
+	message := fmt.Sprintf("%s\npraxis-console-device-registration-v1\n%d", encoded, proof.IssuedAt)
 	if !ed25519.Verify(ed25519.PublicKey(publicKey), []byte(message), signature) {
 		return errors.New("device proof signature is invalid")
 	}
@@ -258,8 +231,8 @@ func (application *handler) prepareDeviceUpdate(request *http.Request, fields ma
 	if !ok || !principal.Known {
 		return errors.New("principal is required")
 	}
-	scopes, allowed := controlPermissionScopes(principal, "device_registration.update")
-	if !allowed || !containsControlScope(scopes, "all") {
+	scopes, allowed := permissionScopes(principal, "device_registration.update")
+	if !allowed || !containsIdentityScope(scopes, "all") {
 		return errors.New("only tenant device administrators can change trust")
 	}
 	record, err := application.engine.Get(request.Context(), "device_registration", request.PathValue("recordID"))
@@ -298,7 +271,7 @@ func validDeviceTrustTransition(current, next string) bool {
 	}
 }
 
-func containsControlScope(scopes []controlDataScope, expected controlDataScope) bool {
+func containsIdentityScope(scopes []identityDataScope, expected identityDataScope) bool {
 	for _, scope := range scopes {
 		if scope == expected {
 			return true
