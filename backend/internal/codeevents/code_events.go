@@ -81,13 +81,13 @@ func NewAdapter(bridge *Bridge) (*Adapter, error) {
 	if err != nil {
 		return nil, err
 	}
-	sessionURLBase := strings.TrimSpace(os.Getenv("DOMAINRY_CODE_SESSION_PUBLIC_URL"))
+	sessionURLBase := strings.TrimSpace(os.Getenv("PRAXIS_CODE_SESSION_PUBLIC_URL"))
 	if sessionURLBase == "" {
 		sessionURLBase = "http://localhost:31800/"
 	}
 	parsedSessionURL, err := url.Parse(sessionURLBase)
 	if err != nil || parsedSessionURL.Scheme != "http" && parsedSessionURL.Scheme != "https" || parsedSessionURL.Host == "" {
-		return nil, fmt.Errorf("DOMAINRY_CODE_SESSION_PUBLIC_URL must be an absolute HTTP URL")
+		return nil, fmt.Errorf("PRAXIS_CODE_SESSION_PUBLIC_URL must be an absolute HTTP URL")
 	}
 	adapter := &Adapter{bridge: bridge, sessionURLBase: parsedSessionURL, routes: []modulehttp.Route{route}}
 	router := http.NewServeMux()

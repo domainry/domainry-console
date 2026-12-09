@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { projectClient, type SchedulerDeadLetter, type SchedulerDefinition, type SchedulerPlan, type SchedulerPlanSchedule, type SchedulerPlanWrite, type SchedulerRun } from "@/project-client"
 
-const consoleProductKey = "domainry_console"
+const consoleProductKey = "praxis_console"
 
 type Tab = "plans" | "definitions" | "runs" | "dead-letters"
 type Command =

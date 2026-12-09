@@ -35,7 +35,7 @@ const sourceDescriptors: Record<string, Descriptor> = {
     eyebrow: "组织与权限",
     title: "组织管理",
     description: "组织树和范围策略直接来自 Identity；Console 不保存第二份组织表。",
-    sourceOwner: "domainry-identity",
+    sourceOwner: "praxis-identity",
     load: () => projectClient.organizations(),
     columns: [
       { key: "name", label: "组织" }, { key: "code", label: "代码", mono: true },
@@ -46,7 +46,7 @@ const sourceDescriptors: Record<string, Descriptor> = {
     eyebrow: "组织与权限",
     title: "用户管理",
     description: "账号、归属组织和状态由 Identity 按当前用户的 Data Scope 返回。",
-    sourceOwner: "domainry-identity",
+    sourceOwner: "praxis-identity",
     load: () => projectClient.members(),
     filter: (row) => String(row.account_type) !== "service" && String(row.account_type) !== "automation",
     columns: [
@@ -58,7 +58,7 @@ const sourceDescriptors: Record<string, Descriptor> = {
     eyebrow: "组织与权限",
     title: "服务账号",
     description: "服务账号和自动化账号仍属于 Identity，Console 只呈现已授权的管理视图。",
-    sourceOwner: "domainry-identity",
+    sourceOwner: "praxis-identity",
     load: () => projectClient.members(),
     filter: (row) => String(row.account_type) === "service" || String(row.account_type) === "automation",
     columns: [
@@ -70,7 +70,7 @@ const sourceDescriptors: Record<string, Descriptor> = {
     eyebrow: "组织与权限",
     title: "角色权限",
     description: "角色定义、Capability 和 Data Scope 归 Identity；前端菜单只做展示收敛，后端仍逐请求鉴权。",
-    sourceOwner: "domainry-identity",
+    sourceOwner: "praxis-identity",
     load: () => projectClient.roles(),
     columns: [
       { key: "label", label: "角色" }, { key: "key", label: "Key", mono: true }, { key: "scope_type", label: "作用域" },

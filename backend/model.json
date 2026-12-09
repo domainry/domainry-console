@@ -1,7 +1,7 @@
 {
   "schema_version": "1",
   "project": {
-    "key": "domainry_console",
+    "key": "praxis_console",
     "name": "Praxis Console",
     "default_locale": "zh-CN",
     "time_zone": "Asia/Shanghai",

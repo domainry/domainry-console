@@ -147,7 +147,7 @@ export function IdentityPage({ session }: { session: IdentitySession }) {
 
   return <div className="page-stack identity-page">
     <header className="page-heading"><div><p className="page-eyebrow">Identity Authentication Authority</p><h1>身份认证</h1><p>OIDC、SAML、JIT 和登录入口由 Identity 持有。Console 只编辑脱敏配置，不保存 Provider Secret，也不实现第二套登录策略。</p></div><div className="heading-actions"><Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw />刷新</Button>{canSetup && <Button onClick={() => setEditing(null)}><Plus />新增企业登录</Button>}</div></header>
-    <div className="owner-strip"><span><Check />权威数据源</span><code>domainry-identity</code><span className="owner-status">登录流与配置实时生效</span></div>
+    <div className="owner-strip"><span><Check />权威数据源</span><code>praxis-identity</code><span className="owner-status">登录流与配置实时生效</span></div>
     {notice && <div className="notice success"><Check />{notice}<button aria-label="关闭" onClick={() => setNotice("")}><X /></button></div>}
     {error != null && <FailureNotice cause={error} action={() => void load()} actionLabel="重试" />}
 
@@ -163,7 +163,7 @@ export function IdentityPage({ session }: { session: IdentitySession }) {
     </section>
 
     <div className="identity-governance-grid">
-      <section className="catalog-section"><header><div><p className="page-eyebrow">Provisioning</p><h2>SCIM 目录同步</h2></div></header><div className="identity-boundary"><KeyRound /><div><strong>使用受管服务账号凭据</strong><p>在“服务账号”中创建 SCIM 专用凭据。Identity 只接受 Audience <code>domainry-identity-scim</code> 与 Grant <code>identity.scim.provision</code> 的组合，并逐请求检查到期、吊销、账号状态和租户边界。</p></div></div></section>
+      <section className="catalog-section"><header><div><p className="page-eyebrow">Provisioning</p><h2>SCIM 目录同步</h2></div></header><div className="identity-boundary"><KeyRound /><div><strong>使用受管服务账号凭据</strong><p>在“服务账号”中创建 SCIM 专用凭据。Identity 只接受 Audience <code>praxis-identity-scim</code> 与 Grant <code>identity.scim.provision</code> 的组合，并逐请求检查到期、吊销、账号状态和租户边界。</p></div></div></section>
       <section className="catalog-section"><header><div><p className="page-eyebrow">Login policy</p><h2>MFA 与登录策略</h2><p>策略由 Identity 持久化并用 Revision 防止并发覆盖。</p></div></header>{canReadPolicy && loginPolicy ? <form className="credential-form" onSubmit={publishLoginPolicy}><label className="checkbox-field"><input type="checkbox" checked={localPasswordEnabled} onChange={(event) => setLocalPasswordEnabled(event.target.checked)} /><span><strong>允许本地密码登录</strong><small>关闭后，本地密码入口在验密前直接拒绝；企业登录源不受影响。</small></span></label><label className="checkbox-field"><input type="checkbox" checked={requireMFAWhenEnrolled} onChange={(event) => setRequireMFAWhenEnrolled(event.target.checked)} /><span><strong>已绑定 MFA 的用户必须二次验证</strong><small>仅对已经存在活动 MFA 因子的用户生效。</small></span></label><div className="heading-actions"><span className="table-total">Revision {loginPolicy.revision}</span>{canPublishPolicy && <Button type="submit" disabled={submitting}>{submitting ? "正在发布…" : "发布登录策略"}</Button>}</div></form> : <div className="identity-boundary"><ShieldCheck /><div><strong>没有读取登录策略的权限</strong><p>需要 <code>identity.login_policy.get</code> Capability。</p></div></div>}</section>
     </div>
 

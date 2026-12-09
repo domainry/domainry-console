@@ -21,8 +21,8 @@ func Extensions(runtimehost.ConnectorGateway) (runtimeext.ProjectExtensions, err
 			NotificationEventTypes: eventTypes,
 			NotificationRules:      rules,
 			IntegrationConnections: []integrationsdk.ConnectionRequirement{{
-				Key: "domainry_web_push", ConnectorKey: "notification", ProviderKey: "web_push",
-				Name: "Domainry Web Push", Status: "configured", Config: json.RawMessage(`{}`),
+				Key: "praxis_web_push", ConnectorKey: "notification", ProviderKey: "web_push",
+				Name: "Praxis Web Push", Status: "configured", Config: json.RawMessage(`{}`),
 			}},
 		},
 	}, nil
@@ -41,8 +41,8 @@ type consoleTenantBootstrap struct {
 
 func newConsoleTenantBootstrap() *consoleTenantBootstrap {
 	descriptor := runtimeext.TenantBootstrapDescriptor{
-		Key:                 "domainry_console_initial_release",
-		InputType:           "domainry.console.TenantBootstrapInput",
+		Key:                 "praxis_console_initial_release",
+		InputType:           "praxis.console.TenantBootstrapInput",
 		ParticipantRevision: "1",
 		InputFields: []runtimeext.TenantBootstrapInputField{
 			{
@@ -176,7 +176,7 @@ func codeNotificationDefinitions() ([]notificationcontract.NotificationTemplate,
 			EventTypeKey: event.key, Enabled: true, MandatoryInApp: true, MinimumSeverity: event.severity, DedupeWindowSeconds: 300,
 			Channels: []notificationcontract.NotificationRuleChannel{
 				{Channel: "in_app", Mandatory: true},
-				{Channel: "native_push", TemplateKey: templateKey, ConnectorKey: "notification", ConnectionKey: "domainry_web_push", Operation: "send", DeliveryMode: "immediate"},
+				{Channel: "native_push", TemplateKey: templateKey, ConnectorKey: "notification", ConnectionKey: "praxis_web_push", Operation: "send", DeliveryMode: "immediate"},
 			},
 		})
 	}

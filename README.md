@@ -109,13 +109,13 @@ credential-active 校验拒绝后续短期服务 Token。Console 不保存 Token
 
 AI 安全策略页与安全风险指标必须由 `praxis-llm-guard` Source Owner 模块发布并使用当前 Human Principal 查询。Console 总览在 Guard 尚未发布该合同前只报告 `not_connected`，不持有 Guard 凭据，也不会用 0 冒充权威事实。
 
-运行告警数字通过 `DOMAINRY_MONITORING_ENDPOINT` 指向的 Monitoring 用户态 API 读取；Console 只转发当前请求的 Identity 凭据，Monitoring 继续执行 `monitoring.alert.read` 授权。默认开发地址为 `http://127.0.0.1:8090`，未授权、不可达或契约错误同样显示为 `unavailable`。
+运行告警数字通过统一 Edge 上的 Monitoring 用户态 API 读取；Console 只转发当前请求的 Identity 凭据，Monitoring 继续执行 `monitoring.alert.read` 授权。服务端回环地址由 `PRAXIS_CONSOLE_INTERNAL_ENDPOINT` 指向，默认开发地址为 `http://127.0.0.1:31800`；未授权、不可达或契约错误同样显示为 `unavailable`。
 
 编码生命周期事实只由 Runtime Event Log 产生，Runtime 不持有 Console、Notification 或 Control 凭据，也不向 Console 同步投影。Runtime 外 Enterprise Adapter 按 Cursor 消费低敏事实并调用对应 Source Owner；当前 `/console-code-events/v1/events` 只接受 Identity 验证的 `praxis-console` Audience 与精确 `console.code_events.publish` Grant，用于把已脱敏的完成、取消、失败和待审批事实交给 Notification/Integration，不处理 `run.created`，不写 Control SessionIndex，也不接收 Prompt、代码、工具输出或原始错误。
 
 Agent、Automation 和 Integration/Webhook 向编码 Runtime 投递消息时必须由它们自己的 Source Owner 通过 Identity、Control 和 Runtime 的正式短期合同完成。Console 不签发连接票据或 Conversation Context、不保存 Workspace 投递授权、不查询 SessionIndex，也不接收消息正文。ACP 只用于 Goose 在 Runtime 内委派外部 Coding Agent Provider，不用于服务通信。
 
-`DOMAINRY_CODE_SESSION_PUBLIC_URL` 配置通知点击后的工程师入口根地址，必须是绝对 HTTP(S) URL。Notification 将事件写入收件箱并路由到 Integration Web Push。企业管理员在通知页配置 VAPID 公钥、私钥和 Subject；私钥只写入 Integration 加密 Secret，不进入 Console 自有表或前端存储。每个浏览器/PWA 安装必须由当前用户显式启用通知，Service Worker 才会登记该设备订阅。
+`PRAXIS_CODE_SESSION_PUBLIC_URL` 配置通知点击后的工程师入口根地址，必须是绝对 HTTP(S) URL。Notification 将事件写入收件箱并路由到 Integration Web Push。企业管理员在通知页配置 VAPID 公钥、私钥和 Subject；私钥只写入 Integration 加密 Secret，不进入 Console 自有表或前端存储。每个浏览器/PWA 安装必须由当前用户显式启用通知，Service Worker 才会登记该设备订阅。
 
 角色权限页直接使用 Identity 的版本化角色契约：租户角色定义、Capability、逐 Permission Data Scope 和字段权限都以 `X-Resource-Hash` / `Expected-Schema-Hash` 做并发控制，并要求幂等键和业务原因。用户角色分配仍在用户管理页完成；Console 不缓存 RoleSchema，也不实现第二套权限求值器。
 

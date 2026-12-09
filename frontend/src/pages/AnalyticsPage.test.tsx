@@ -16,7 +16,7 @@ vi.mock("@/project-client", () => ({
           descriptor: {
             contract_version: "2",
             schema_hash: "schema-1",
-            owner: "domainry-code-control",
+            owner: "praxis-control",
             module: "control",
             service: "code-control",
             topology: "saas",
@@ -55,7 +55,7 @@ describe("Monitoring source-owner drill-down", () => {
     const user = userEvent.setup()
     render(<AnalyticsPage />)
 
-    const monitoringMetric = await screen.findByRole("button", { name: /Owner：1，查看 domainry-monitoring 证据/ })
+    const monitoringMetric = await screen.findByRole("button", { name: /Owner：1，查看 praxis-monitoring 证据/ })
     await user.click(monitoringMetric)
     expect(document.getElementById("monitoring-owners")?.scrollIntoView).toHaveBeenCalled()
     expect(screen.queryByText("模型用量与成本")).not.toBeInTheDocument()

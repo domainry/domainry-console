@@ -7,7 +7,7 @@ import {
   type SourceModuleBrokerRequest,
 } from "./contracts"
 
-const API_ORIGIN = (import.meta.env.VITE_DOMAINRY_API_ORIGIN ?? "").replace(/\/$/, "")
+const API_ORIGIN = (import.meta.env.VITE_PRAXIS_API_ORIGIN ?? "").replace(/\/$/, "")
 const SHELL_ORIGIN = window.location.origin
 const NativeHeaders = globalThis.Headers
 const NativeURL = globalThis.URL

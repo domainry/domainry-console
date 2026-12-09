@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => {
       "/api/control-management": { target: controlTarget, changeOrigin: true },
       "/api/code/v1/auth": { target: controlTarget, changeOrigin: true },
     } : {}),
-    ...(apiForwarders(env.VITE_DOMAINRY_API_PROXY_TARGET) ?? {}),
+    ...(apiForwarders(env.VITE_PRAXIS_API_PROXY_TARGET) ?? {}),
   }
   return {
     plugins: [react()],

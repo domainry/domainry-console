@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import App from "./App"
 
-const runtimeOrigin = (process.env.DOMAINRY_RUNTIME_ORIGIN ?? "").replace(/\/$/, "")
-const credentialPath = process.env.DOMAINRY_RUNTIME_CREDENTIAL ?? ""
+const runtimeOrigin = (process.env.PRAXIS_RUNTIME_ORIGIN ?? "").replace(/\/$/, "")
+const credentialPath = process.env.PRAXIS_RUNTIME_CREDENTIAL ?? ""
 
 afterEach(() => {
   cleanup()

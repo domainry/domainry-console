@@ -26,17 +26,17 @@ export const navigationGroups: NavigationGroup[] = [
     label: "企业概览",
     items: [
       { key: "overview", label: "企业总览", icon: LayoutDashboard, sourceOwner: "praxis-console" },
-      { key: "analytics", label: "数据分析", icon: BarChart3, permission: "monitoring.snapshot.", sourceOwner: "domainry-report · domainry-monitoring" },
+      { key: "analytics", label: "数据分析", icon: BarChart3, permission: "monitoring.snapshot.", sourceOwner: "praxis-monitoring" },
     ],
   },
   {
     label: "组织与权限",
     items: [
-      { key: "organizations", label: "组织管理", icon: Network, permission: "identity.organization_units.", sourceOwner: "domainry-identity" },
-      { key: "members", label: "用户管理", icon: Users, permission: "identity.users.", sourceOwner: "domainry-identity" },
-      { key: "roles", label: "角色权限", icon: ShieldCheck, permission: "identity.roles.", sourceOwner: "domainry-identity" },
-      { key: "identity", label: "身份认证", icon: Fingerprint, permission: "auth.providers.", sourceOwner: "domainry-identity" },
-      { key: "service-users", label: "服务账号", icon: Bot, permission: "identity.users.", sourceOwner: "domainry-identity" },
+      { key: "organizations", label: "组织管理", icon: Network, permission: "identity.organization_units.", sourceOwner: "praxis-identity" },
+      { key: "members", label: "用户管理", icon: Users, permission: "identity.users.", sourceOwner: "praxis-identity" },
+      { key: "roles", label: "角色权限", icon: ShieldCheck, permission: "identity.roles.", sourceOwner: "praxis-identity" },
+      { key: "identity", label: "身份认证", icon: Fingerprint, permission: "auth.providers.", sourceOwner: "praxis-identity" },
+      { key: "service-users", label: "服务账号", icon: Bot, permission: "identity.users.", sourceOwner: "praxis-identity" },
       { key: "devices", label: "设备管理", icon: AppWindow, permission: "device_registration.", sourceOwner: "praxis-console" },
     ],
   },
@@ -67,7 +67,7 @@ export const navigationGroups: NavigationGroup[] = [
   {
     label: "安全与治理",
     items: [
-      { key: "access-policies", label: "访问策略", icon: LockKeyhole, permission: "identity.access", sourceOwner: "domainry-identity" },
+      { key: "access-policies", label: "访问策略", icon: LockKeyhole, permission: "identity.access", sourceOwner: "praxis-identity" },
       { key: "audit", label: "审计日志", icon: Archive, permission: "audit.", sourceOwner: "domainry-audit" },
       { key: "lifecycle", label: "数据生命周期", icon: FileClock, permission: "lifecycle.", sourceOwner: "domainry-lifecycle" },
       { key: "client-policies", label: "客户端策略", icon: SlidersHorizontal, permission: "client_policy.", sourceOwner: "praxis-console" },

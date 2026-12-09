@@ -36,17 +36,17 @@ export function AnalyticsPage() {
 
   return <div className="workspace-page analytics-page">
     <header className="page-heading"><div><p className="page-eyebrow">Enterprise Evidence</p><h1>运行观测</h1><p>运行健康直接展示 Monitoring 的类型化 Owner 观测，不在浏览器拼接指标或复制其他 Source Owner 的业务数据。</p></div><Button variant="outline" onClick={load} disabled={loading}><RefreshCw />刷新观测</Button></header>
-    <div className="owner-strip"><span><Check />权威数据源</span><code>domainry-monitoring</code><span className="owner-status">Observation v2</span></div>
+    <div className="owner-strip"><span><Check />权威数据源</span><code>praxis-monitoring</code><span className="owner-status">Observation v2</span></div>
     <div className="analytics-boundary"><BarChart3 /><div><strong>这里只展示 Monitoring 发布的运行证据</strong><span>Usage、Model 和其他业务分析由各自模块呈现；Console 不会把浏览器聚合或占位数字伪装成权威事实。</span></div></div>
     {error != null && <FailureNotice cause={error} action={load} actionLabel="重试" />}
 
     <section className="catalog-section analytics-summary" id="monitoring-summary"><header><div><p className="page-eyebrow">Runtime Health</p><h2>运行观测摘要</h2><p>{snapshot ? `Runtime ${snapshot.runtime_id} · 观测于 ${formatDate(snapshot.observed_at)}` : "从组合式 Monitoring 模块读取当前 Runtime 与各 Module 的权威快照。"}</p></div></header>
       <div className="metric-grid analytics-metrics">
-        <Metric label="Owner" value={loading ? "…" : snapshot?.owners.length ?? 0} note="已声明观测源" sourceOwner="domainry-monitoring" disabled={loading} onClick={() => drillTo("monitoring-owners")} />
-        <Metric label="健康" value={loading ? "…" : snapshot?.owners.filter((owner) => owner.status === "healthy").length ?? 0} note="Owner 自报健康" sourceOwner="domainry-monitoring" disabled={loading} onClick={() => drillTo("monitoring-owners")} />
-        <Metric label="异常" value={loading ? "…" : unhealthy} note="降级、不可用或未知" sourceOwner="domainry-monitoring" disabled={loading} onClick={() => drillTo("monitoring-owners")} tone={unhealthy ? "warning" : "normal"} />
-        <Metric label="采集错误" value={loading ? "…" : snapshot?.collection_errors.length ?? 0} note="缺测不会按 0 处理" sourceOwner="domainry-monitoring" disabled={loading} onClick={() => drillTo(snapshot?.collection_errors.length ? "monitoring-collection-errors" : "monitoring-owners")} tone={snapshot?.collection_errors.length ? "danger" : "normal"} />
-        <Metric label="观测信号" value={loading ? "…" : facts.total} note="容量、队列、依赖和 SLO" sourceOwner="domainry-monitoring" disabled={loading} onClick={() => drillTo(signalTarget)} />
+        <Metric label="Owner" value={loading ? "…" : snapshot?.owners.length ?? 0} note="已声明观测源" sourceOwner="praxis-monitoring" disabled={loading} onClick={() => drillTo("monitoring-owners")} />
+        <Metric label="健康" value={loading ? "…" : snapshot?.owners.filter((owner) => owner.status === "healthy").length ?? 0} note="Owner 自报健康" sourceOwner="praxis-monitoring" disabled={loading} onClick={() => drillTo("monitoring-owners")} />
+        <Metric label="异常" value={loading ? "…" : unhealthy} note="降级、不可用或未知" sourceOwner="praxis-monitoring" disabled={loading} onClick={() => drillTo("monitoring-owners")} tone={unhealthy ? "warning" : "normal"} />
+        <Metric label="采集错误" value={loading ? "…" : snapshot?.collection_errors.length ?? 0} note="缺测不会按 0 处理" sourceOwner="praxis-monitoring" disabled={loading} onClick={() => drillTo(snapshot?.collection_errors.length ? "monitoring-collection-errors" : "monitoring-owners")} tone={snapshot?.collection_errors.length ? "danger" : "normal"} />
+        <Metric label="观测信号" value={loading ? "…" : facts.total} note="容量、队列、依赖和 SLO" sourceOwner="praxis-monitoring" disabled={loading} onClick={() => drillTo(signalTarget)} />
       </div>
     </section>
 

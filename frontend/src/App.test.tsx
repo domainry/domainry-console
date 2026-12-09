@@ -53,7 +53,7 @@ describe("runnable frontend foundation", () => {
           tenant_memberships: memberships,
         })
       }
-      if (url.endsWith("/api/project/status")) return Response.json({ project_key: "domainry_console", project_name: "Praxis Console", status: "ready" })
+      if (url.endsWith("/api/project/status")) return Response.json({ project_key: "praxis_console", project_name: "Praxis Console", status: "ready" })
       if (url.endsWith("/api/console/overview")) return Response.json({ counts: {}, external_sources: [] })
       return new Response("{}", { status: 404 })
     }))
@@ -89,7 +89,7 @@ describe("runnable frontend foundation", () => {
       requests.push(url)
       if (url.endsWith("/api/auth/refresh")) return new Response("{}", { status: 401 })
       if (url.endsWith("/api/auth/login")) return Response.json(loginSession)
-      if (url.endsWith("/api/project/status")) return Response.json({ project_key: "domainry_console", project_name: "Praxis Console", status: "ready" })
+      if (url.endsWith("/api/project/status")) return Response.json({ project_key: "praxis_console", project_name: "Praxis Console", status: "ready" })
       if (url.endsWith("/api/console/overview")) return Response.json({ counts: {}, external_sources: [] })
       if (url.endsWith("/api/auth/logout")) return new Response(null, { status: 204 })
       return new Response("{}", { status: 404 })
@@ -138,7 +138,7 @@ describe("runnable frontend foundation", () => {
       if (url.endsWith("/api/auth/refresh")) return new Response("{}", { status: 401 })
       if (url.endsWith("/api/auth/login")) return Response.json({ ...loginSession, must_change_password: true })
       if (url.endsWith("/api/auth/change-password")) return Response.json({ ...loginSession, must_change_password: false })
-      if (url.endsWith("/api/project/status")) return Response.json({ project_key: "domainry_console", project_name: "Praxis Console", status: "ready" })
+      if (url.endsWith("/api/project/status")) return Response.json({ project_key: "praxis_console", project_name: "Praxis Console", status: "ready" })
       if (url.endsWith("/api/console/overview")) return Response.json({ counts: {}, external_sources: [] })
       return new Response("{}", { status: 404 })
     }))
@@ -213,7 +213,7 @@ describe("runnable frontend foundation", () => {
           message: "Runtime 暂不可用",
           request_id: "request-runtime-1",
         }, { status: 503 })
-        return Response.json({ project_key: "domainry_console", project_name: "Praxis Console", status: "ready" })
+        return Response.json({ project_key: "praxis_console", project_name: "Praxis Console", status: "ready" })
       }
       if (url.endsWith("/api/console/overview")) return Response.json({ counts: {}, external_sources: [] })
       return new Response("{}", { status: 404 })

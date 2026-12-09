@@ -63,7 +63,7 @@ export function AccessPoliciesPage({ session }: { session: IdentitySession }) {
 
   return <div className="workspace-page">
     <header className="page-heading"><div><p className="page-eyebrow">Identity Access Governance</p><h1>访问策略</h1><p>Identity 负责 Capability、Data Scope、字段限制和访问评审；Console 只呈现权威结果，不维护第二套 RBAC。</p></div>{canCreateReview && <Button onClick={() => setCreating(true)}><Plus />发起访问评审</Button>}</header>
-    <div className="owner-strip"><span><Check />权威数据源</span><code>domainry-identity</code><span className="owner-status">服务端求值 · 审计留痕</span></div>
+    <div className="owner-strip"><span><Check />权威数据源</span><code>praxis-identity</code><span className="owner-status">服务端求值 · 审计留痕</span></div>
     <div className="access-boundary"><ShieldCheck /><div><strong>当前策略边界</strong><span>这里治理身份与资源授权。设备可信度由 Console 管理；模型输入风险由 Guard 判定。网络、时间条件尚未在 Identity 发布正式契约，因此本页不会伪造开关。</span></div></div>
     {notice && <div className="notice success"><Check />{notice}<button aria-label="关闭" onClick={() => setNotice("")}><X /></button></div>}
     {error != null && <FailureNotice cause={error} action={load} actionLabel="重试" />}
@@ -122,7 +122,7 @@ function DecisionDialog({ item, onClose, onDecided }: { item: AccessReviewItem; 
 }
 
 function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
-  return <AccessibleDialog ariaLabel={title} className="editor-dialog" onClose={onClose}><header><div><p className="page-eyebrow">domainry-identity</p><h2>{title}</h2></div><Button variant="ghost" size="icon" aria-label="关闭对话框" onClick={onClose}><X /></Button></header>{children}</AccessibleDialog>
+  return <AccessibleDialog ariaLabel={title} className="editor-dialog" onClose={onClose}><header><div><p className="page-eyebrow">praxis-identity</p><h2>{title}</h2></div><Button variant="ghost" size="icon" aria-label="关闭对话框" onClick={onClose}><X /></Button></header>{children}</AccessibleDialog>
 }
 
 function Loading() { return <SurfaceState tone="loading" title="正在读取访问治理事实" /> }

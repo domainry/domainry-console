@@ -1,6 +1,6 @@
 import { readHTTPErrorResponse, type HTTPErrorResponse } from "./http-error"
 
-const API_ORIGIN = (import.meta.env.VITE_DOMAINRY_API_ORIGIN ?? "").replace(/\/$/, "")
+const API_ORIGIN = (import.meta.env.VITE_PRAXIS_API_ORIGIN ?? "").replace(/\/$/, "")
 
 type ProjectSession = {
   accessToken: string
@@ -1290,7 +1290,7 @@ export const projectClient = {
   scheduler: {
     definitions: () => projectRequest<{ items: SchedulerDefinition[]; count: number }>("/api/scheduler/definitions"),
     state: () => projectRequest<SchedulerState>("/api/scheduler/state"),
-    plans: (productKey = "domainry_console") => projectRequest<SchedulerPlanPage>(`/api/scheduler/plans?${new URLSearchParams({ product_key: productKey, limit: "100" }).toString()}`),
+    plans: (productKey = "praxis_console") => projectRequest<SchedulerPlanPage>(`/api/scheduler/plans?${new URLSearchParams({ product_key: productKey, limit: "100" }).toString()}`),
     createPlan: (input: SchedulerPlanWrite & { client_id: string; status?: SchedulerPlan["status"] }, reason: string) => projectRequest<SchedulerPlanReceipt>("/api/scheduler/plans", {
       method: "POST",
       headers: schedulerCommandHeaders(reason),

@@ -28,7 +28,7 @@ type overviewSource struct {
 
 func (application *handler) status(response http.ResponseWriter, _ *http.Request) {
 	writeJSON(response, http.StatusOK, map[string]any{
-		"project_key": "domainry_console", "project_name": "Praxis Console", "status": "ready",
+		"project_key": "praxis_console", "project_name": "Praxis Console", "status": "ready",
 	})
 }
 
@@ -63,8 +63,8 @@ func (application *handler) overview(response http.ResponseWriter, request *http
 		owner string
 		path  string
 	}{
-		{key: "organizations", owner: "domainry-identity", path: "/api/identity/organization-units"},
-		{key: "members", owner: "domainry-identity", path: "/api/identity/users"},
+		{key: "organizations", owner: "praxis-identity", path: "/api/identity/organization-units"},
+		{key: "members", owner: "praxis-identity", path: "/api/identity/users"},
 	}
 	var wait sync.WaitGroup
 	var lock sync.Mutex
@@ -87,24 +87,24 @@ func (application *handler) overview(response http.ResponseWriter, request *http
 		defer wait.Done()
 		value, status := overviewMonitoringIssueCount(request)
 		lock.Lock()
-		counts["health_issues"] = overviewMetric{Value: value, SourceOwner: "domainry-monitoring", Status: status}
+		counts["health_issues"] = overviewMetric{Value: value, SourceOwner: "praxis-monitoring", Status: status}
 		lock.Unlock()
 	}()
 	wait.Wait()
 
 	sources := []overviewSource{
-		{Key: "organizations", SourceOwner: "domainry-identity", Status: counts["organizations"].Status},
-		{Key: "members", SourceOwner: "domainry-identity", Status: counts["members"].Status},
+		{Key: "organizations", SourceOwner: "praxis-identity", Status: counts["organizations"].Status},
+		{Key: "members", SourceOwner: "praxis-identity", Status: counts["members"].Status},
 		{Key: "models", SourceOwner: "praxis-llm-gateway", Status: "not_connected"},
 		{Key: "secrets", SourceOwner: "praxis-secret", Status: "not_connected"},
 		{Key: "risks", SourceOwner: "praxis-llm-guard", Status: "not_connected"},
-		{Key: "health_issues", SourceOwner: "domainry-monitoring", Status: counts["health_issues"].Status},
+		{Key: "health_issues", SourceOwner: "praxis-monitoring", Status: counts["health_issues"].Status},
 	}
 	writeJSON(response, http.StatusOK, map[string]any{"counts": counts, "external_sources": sources})
 }
 
 func overviewMonitoringIssueCount(original *http.Request) (int, string) {
-	endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("DOMAINRY_CONSOLE_INTERNAL_ENDPOINT")), "/")
+	endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("PRAXIS_CONSOLE_INTERNAL_ENDPOINT")), "/")
 	if endpoint == "" {
 		endpoint = "http://127.0.0.1:31800"
 	}
@@ -149,7 +149,7 @@ func overviewMonitoringIssueCount(original *http.Request) (int, string) {
 }
 
 func overviewSourceCount(original *http.Request, path string) (int, bool) {
-	endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("DOMAINRY_CONSOLE_INTERNAL_ENDPOINT")), "/")
+	endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("PRAXIS_CONSOLE_INTERNAL_ENDPOINT")), "/")
 	if endpoint == "" {
 		endpoint = "http://127.0.0.1:31800"
 	}

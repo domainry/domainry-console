@@ -2,7 +2,7 @@ import { setProjectSession } from "./project-client"
 import { readHTTPErrorResponse, type HTTPErrorResponse } from "./http-error"
 import { clearSourceModuleSessions } from "./modules/transport"
 
-const API_ORIGIN = (import.meta.env.VITE_DOMAINRY_API_ORIGIN ?? "").replace(/\/$/, "")
+const API_ORIGIN = (import.meta.env.VITE_PRAXIS_API_ORIGIN ?? "").replace(/\/$/, "")
 
 export type IdentitySession = {
   session_id: string

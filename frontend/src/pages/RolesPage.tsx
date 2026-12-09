@@ -59,7 +59,7 @@ export function RolesPage({ session }: { session: IdentitySession }) {
 
   return <div className="workspace-page">
     <header className="page-heading"><div><p className="page-eyebrow">Identity Authorization Authority</p><h1>角色权限</h1><p>角色定义、Capability、Data Scope 和字段权限由 Identity 版本化发布；Console 不保存第二套 RBAC。</p></div>{canCreate && <Button onClick={() => setEditing(null)}><Plus />新建角色</Button>}</header>
-    <div className="owner-strip"><span><Check />权威数据源</span><code>domainry-identity</code><span className="owner-status">并发哈希 · 幂等发布</span></div>
+    <div className="owner-strip"><span><Check />权威数据源</span><code>praxis-identity</code><span className="owner-status">并发哈希 · 幂等发布</span></div>
     <div className="table-toolbar"><label className="search-control"><Search /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索角色、Key 或来源" /></label><span className="table-total">共 {visible.length} 条</span></div>
     {notice && <div className="notice success"><Check />{notice}<button aria-label="关闭" onClick={() => setNotice("")}><X /></button></div>}
     {error != null && <FailureNotice cause={error} action={load} actionLabel="重试" />}
@@ -183,7 +183,7 @@ function ImpactList({ title, values, danger = false }: { title: string; values: 
 }
 
 function Dialog({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
-  return <AccessibleDialog ariaLabel={title} className={`editor-dialog ${wide ? "role-policy-dialog" : ""}`} onClose={onClose}><header><div><p className="page-eyebrow">domainry-identity</p><h2>{title}</h2></div><Button variant="ghost" size="icon" aria-label="关闭对话框" onClick={onClose}><X /></Button></header>{children}</AccessibleDialog>
+  return <AccessibleDialog ariaLabel={title} className={`editor-dialog ${wide ? "role-policy-dialog" : ""}`} onClose={onClose}><header><div><p className="page-eyebrow">praxis-identity</p><h2>{title}</h2></div><Button variant="ghost" size="icon" aria-label="关闭对话框" onClick={onClose}><X /></Button></header>{children}</AccessibleDialog>
 }
 
 function Loading() { return <SurfaceState tone="loading" title="正在读取角色与权限" /> }

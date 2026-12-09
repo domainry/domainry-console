@@ -89,13 +89,13 @@ export async function disableWebPush(): Promise<void> {
 }
 
 export async function configureWebPush(input: { subject: string; publicKey: string; privateKey: string }) {
-  const secretKey = "domainry_web_push_vapid_private_key"
+  const secretKey = "praxis_web_push_vapid_private_key"
   await projectRequest(`/api/integration/secrets/${secretKey}`, {
     method: "PUT",
     headers: { "Idempotency-Key": `domainry-web-push-secret-${crypto.randomUUID()}` },
     body: JSON.stringify({ kind: "private_key", description: "Domainry Web Push VAPID private key", value: input.privateKey }),
   })
-  await projectRequest("/api/integration/connections/domainry_web_push", {
+  await projectRequest("/api/integration/connections/praxis_web_push", {
     method: "PUT",
     headers: { "Idempotency-Key": `domainry-web-push-connection-${crypto.randomUUID()}` },
     body: JSON.stringify({
