@@ -74,77 +74,6 @@ export type ConsoleOverview = {
 
 export type SourceRecord = Record<string, unknown>
 
-export type IdentityAuthProvider = {
-  key: string
-  label: string
-  type: "oidc" | "saml" | "oauth2" | "ldap" | string
-  adapter?: string
-  enabled: boolean
-  issuer?: string
-  auth_url?: string
-  token_url?: string
-  userinfo_url?: string
-  client_id?: string
-  client_secret_configured?: boolean
-  verification_key_configured?: boolean
-  redirect_url?: string
-  scope?: string
-  auto_create_users?: boolean
-  default_role_key?: string
-  role_mappings?: IdentityAuthProviderRoleMapping[]
-  configured_from?: string
-  updated_at?: string
-}
-
-export type IdentityAuthProviderRoleMapping = {
-  claim: string
-  match: string
-  role_key: string
-}
-
-export type IdentityAuthProviderSetup = {
-  provider: string
-  label: string
-  type: string
-  enabled: boolean
-  client_id?: string
-  client_secret_configured?: boolean
-  auto_create_users?: boolean
-  default_role_key?: string
-  configured_from?: string
-  updated_at?: string
-  redirect_url?: string
-  scope?: string
-  status: string
-  checks: Array<{ key: string; ok: boolean; label: string }>
-  can_auto_fetch: boolean
-  next_steps: string[]
-  remote_check?: Record<string, unknown>
-}
-
-export type IdentityLoginPolicy = {
-  local_password_enabled: boolean
-  require_mfa_when_enrolled: boolean
-  revision: number
-  updated_by?: string
-  created_at?: string
-  updated_at?: string
-}
-
-export type IdentityEnterpriseDomain = {
-  domain_id: string
-  domain: string
-  status: "pending" | "verified" | "expired" | string
-  dns_record_name: string
-  dns_record_value: string
-  challenge_expires_at?: string
-  verified_at?: string
-  verified_until?: string
-  revision: number
-  created_at: string
-  updated_at: string
-}
-
 export type EnterpriseAssetSearchResult = {
   id: string
   kind: string
@@ -1005,32 +934,6 @@ export const projectClient = {
     return projectRequest<SourceRecord[] | null>("/api/identity/roles").then((items) => identityResources(items, "role_id"))
   },
   identity: {
-    authProviders: {
-      list: () => projectRequest<IdentityAuthProvider[] | null>("/api/auth/providers").then((items) => items ?? []),
-      check: (key: string) => projectRequest<IdentityAuthProviderSetup>(`/api/auth/providers/${encodeURIComponent(key)}/setup-check`),
-      save: (key: string, input: Record<string, unknown>) => projectRequest<{ provider: IdentityAuthProvider; setup_check: IdentityAuthProviderSetup; effective: boolean }>(`/api/auth/providers/${encodeURIComponent(key)}/setup`, {
-        method: "PUT",
-        body: JSON.stringify(input),
-      }),
-    },
-    loginPolicy: {
-      get: () => projectRequest<IdentityLoginPolicy>("/api/identity/login-policy"),
-      publish: (input: { local_password_enabled: boolean; require_mfa_when_enrolled: boolean; expected_revision: number }) => projectRequest<IdentityLoginPolicy>("/api/identity/login-policy", {
-        method: "PUT",
-        body: JSON.stringify(input),
-      }),
-    },
-    enterpriseDomains: {
-      list: () => projectRequest<IdentityEnterpriseDomain[] | null>("/api/identity/enterprise-domains").then((items) => items ?? []),
-      create: (domain: string) => projectRequest<IdentityEnterpriseDomain>("/api/identity/enterprise-domains", {
-        method: "POST",
-        body: JSON.stringify({ domain }),
-      }),
-      verify: (domainID: string) => projectRequest<IdentityEnterpriseDomain>(`/api/identity/enterprise-domains/${encodeURIComponent(domainID)}/verify`, {
-        method: "POST",
-        body: "{}",
-      }),
-    },
     access: {
       reports: () => projectRequest<AccessGovernanceReports>("/api/identity/access/report"),
       reviews: (status = "") => {

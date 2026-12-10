@@ -18,7 +18,6 @@ import { DeliveryPage } from "@/pages/DeliveryPage"
 import { AnalyticsPage } from "@/pages/AnalyticsPage"
 import { LifecyclePage } from "@/pages/LifecyclePage"
 import { AuditPage } from "@/pages/AuditPage"
-import { IdentityPage } from "@/pages/IdentityPage"
 import { searchEnterpriseAssets, type EnterpriseAssetSearchResult } from "@/project-client"
 import { resolveShellLocale } from "@/modules/locale"
 import { mergeSourceNavigation } from "@/modules/navigation"
@@ -429,7 +428,6 @@ function renderPage(
     return <SourceModuleCatalogState locale={locale} failed={moduleCatalogStatus === "failed"} />
   }
   if (!accessible) return <AccessDeniedPage />
-  if (route === "identity") return <IdentityPage session={session} />
   if (route === "access-policies") return <AccessPoliciesPage session={session} />
   if (route === "integrations") return <IntegrationsPage session={session} />
   if (route === "automations") return <AutomationsPage session={session} />
