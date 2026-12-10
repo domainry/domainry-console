@@ -11,7 +11,7 @@ import { OverviewPage } from "@/pages/OverviewPage"
 import { OwnerCollectionPage, sourcePageExists } from "@/pages/OwnerCollectionPage"
 import { AccessDeniedPage, PlannedOwnerPage } from "@/pages/PlannedOwnerPage"
 import { ConsoleResourcePage, resourceDescriptors } from "@/pages/ConsoleResourcePage"
-import { MembersPage } from "@/pages/IdentityManagementPages"
+import { ServiceAccountsPage } from "@/pages/IdentityManagementPages"
 import { RolesPage } from "@/pages/RolesPage"
 import { AccessPoliciesPage } from "@/pages/AccessPoliciesPage"
 import { IntegrationsPage } from "@/pages/IntegrationsPage"
@@ -431,10 +431,9 @@ function renderPage(
     return <SourceModuleCatalogState locale={locale} failed={moduleCatalogStatus === "failed"} />
   }
   if (!accessible) return <AccessDeniedPage />
-  if (route === "members") return <MembersPage session={session} />
   if (route === "roles") return <RolesPage session={session} />
   if (route === "identity") return <IdentityPage session={session} />
-  if (route === "service-users") return <MembersPage session={session} serviceAccounts />
+  if (route === "service-users") return <ServiceAccountsPage session={session} />
   if (route === "access-policies") return <AccessPoliciesPage session={session} />
   if (route === "integrations") return <IntegrationsPage session={session} />
   if (route === "automations") return <AutomationsPage session={session} />

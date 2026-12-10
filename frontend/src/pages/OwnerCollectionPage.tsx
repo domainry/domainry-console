@@ -31,24 +31,12 @@ const formatDate = (value: unknown) => {
 }
 
 const sourceDescriptors: Record<string, Descriptor> = {
-  members: {
-    eyebrow: "组织与权限",
-    title: "用户管理",
-    description: "账号、归属组织和状态由 Identity 按当前用户的 Data Scope 返回。",
-    sourceOwner: "praxis-identity",
-    load: () => projectClient.members(),
-    filter: (row) => String(row.account_type) !== "service" && String(row.account_type) !== "automation",
-    columns: [
-      { key: "name", label: "用户" }, { key: "email", label: "邮箱" }, { key: "worker_type", label: "人员类型" },
-      { key: "org_id", label: "组织", mono: true }, { key: "status", label: "状态" }, { key: "updated_at", label: "更新时间", format: formatDate },
-    ],
-  },
   "service-users": {
     eyebrow: "组织与权限",
     title: "服务账号",
     description: "服务账号和自动化账号仍属于 Identity，Console 只呈现已授权的管理视图。",
     sourceOwner: "praxis-identity",
-    load: () => projectClient.members(),
+    load: () => projectClient.serviceAccounts(),
     filter: (row) => String(row.account_type) === "service" || String(row.account_type) === "automation",
     columns: [
       { key: "name", label: "账号" }, { key: "email", label: "登录标识" }, { key: "account_type", label: "账号类型" },

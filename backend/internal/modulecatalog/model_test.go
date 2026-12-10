@@ -14,6 +14,18 @@ func TestCatalogValidationAcceptsPinnedSourceOwnerModule(t *testing.T) {
 	}
 }
 
+func TestCatalogValidationAcceptsIdentitySourceNavigationIcons(t *testing.T) {
+	for _, icon := range []string{"network", "users"} {
+		t.Run(icon, func(t *testing.T) {
+			catalog := validTestCatalog()
+			catalog.Modules[0].Navigation[0].Icon = icon
+			if err := catalog.Validate(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestCatalogValidationAcceptsControlReadOnlyModule(t *testing.T) {
 	catalog := validTestCatalog()
 	module := &catalog.Modules[0]

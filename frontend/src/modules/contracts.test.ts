@@ -56,6 +56,12 @@ describe("signed module catalog browser contract", () => {
     expect(parseModuleCatalog(value).modules[0]!.navigation[0]!.icon).toBe("network")
   })
 
+  it("accepts the bounded member navigation icon", () => {
+    const value = validCatalog()
+    value.modules[0]!.navigation[0]!.icon = "users"
+    expect(parseModuleCatalog(value).modules[0]!.navigation[0]!.icon).toBe("users")
+  })
+
   it.each([
     ["unknown catalog field", (value: ReturnType<typeof validCatalog>) => Object.assign(value, { target_tenant_id: "tenant-b" })],
     ["unknown module field", (value: ReturnType<typeof validCatalog>) => Object.assign(value.modules[0]!, { token: "leak" })],

@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
-import { Check, KeyRound, LogOut, MailPlus, Plus, RefreshCw, Search, ShieldCheck, UserCog, UserRound, X } from "lucide-react"
+import { Check, KeyRound, Plus, Search, ShieldCheck, UserCog, UserRound, X } from "lucide-react"
 
 import type { IdentitySession } from "@/auth-client"
 import { AccessibleDialog } from "@/components/AccessibleDialog"
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { projectClient, type SourceRecord } from "@/project-client"
 
-export function MembersPage({ session, serviceAccounts = false }: { session: IdentitySession; serviceAccounts?: boolean }) {
+export function ServiceAccountsPage({ session }: { session: IdentitySession }) {
   const confirm = useConfirmation()
   const [items, setItems] = useState<SourceRecord[]>([])
   const [query, setQuery] = useState("")
@@ -17,33 +17,26 @@ export function MembersPage({ session, serviceAccounts = false }: { session: Ide
   const [error, setError] = useState<unknown>(null)
   const [notice, setNotice] = useState("")
   const [initialPassword, setInitialPassword] = useState("")
-  const [creationMode, setCreationMode] = useState<"direct" | "invite" | null>(null)
-  const [security, setSecurity] = useState<{ member: SourceRecord; detail: SourceRecord } | null>(null)
+  const [creating, setCreating] = useState(false)
   const [roles, setRoles] = useState<{ member: SourceRecord; assignments: SourceRecord[]; assignable: SourceRecord[]; effective: SourceRecord } | null>(null)
   const [credentialAccount, setCredentialAccount] = useState<SourceRecord | null>(null)
   const canCreate = has(session, "identity.users.create")
-  const canInvite = !serviceAccounts && has(session, "identity.users.invite")
-  const canResendInvitation = !serviceAccounts && has(session, "identity.users.invitation_resend")
   const canDisable = has(session, "identity.users.disable") || has(session, "identity.users.enable")
-  const canUnlock = has(session, "identity.users.unlock")
-  const canForceLogout = has(session, "identity.users.force_logout")
-  const canReadSecurity = has(session, "identity.users.security_get")
-  const canRevokeMFA = has(session, "identity.users.mfa_revoke")
   const canListRoles = has(session, "identity.user_role_assignments.list") && has(session, "identity.user_role_assignments.assignable_roles") && has(session, "identity.users.effective_access")
   const canAssignRole = has(session, "identity.user_role_assignments.assign")
   const canRevokeRole = has(session, "identity.user_role_assignments.revoke")
-  const canListCredentials = serviceAccounts && has(session, "identity.service_credentials.list")
-  const canCreateCredential = serviceAccounts && has(session, "identity.service_credentials.create")
-  const canRotateCredential = serviceAccounts && has(session, "identity.service_credentials.rotate")
-  const canRevokeCredential = serviceAccounts && has(session, "identity.service_credentials.revoke")
+  const canListCredentials = has(session, "identity.service_credentials.list")
+  const canCreateCredential = has(session, "identity.service_credentials.create")
+  const canRotateCredential = has(session, "identity.service_credentials.rotate")
+  const canRevokeCredential = has(session, "identity.service_credentials.revoke")
   const load = useCallback(() => {
     setLoading(true); setError(null)
-    void projectClient.members().then(setItems).catch((cause) => setError(cause)).finally(() => setLoading(false))
+    void projectClient.serviceAccounts().then(setItems).catch((cause) => setError(cause)).finally(() => setLoading(false))
   }, [])
   useEffect(load, [load])
-  const scoped = items.filter((record) => serviceAccounts ? record.account_type === "service" || record.account_type === "automation" : record.account_type !== "service" && record.account_type !== "automation")
+  const scoped = items.filter((record) => record.account_type === "service" || record.account_type === "automation")
   const visible = useMemo(() => search(scoped, query), [scoped, query])
-  const noun = serviceAccounts ? "服务账号" : "用户"
+  const noun = "服务账号"
 
   async function setStatus(record: SourceRecord) {
     try {
@@ -58,19 +51,6 @@ export function MembersPage({ session, serviceAccounts = false }: { session: Ide
     } catch (cause) { setError(cause) }
   }
 
-  async function unlock(record: SourceRecord) {
-    try { await projectClient.identity.users.unlock(String(record.id)); setNotice("账号已解锁"); load() } catch (cause) { setError(cause) }
-  }
-
-  async function forceLogout(record: SourceRecord) {
-    if (!await confirm({ title: "强制退出全部会话", description: `“${String(record.name)}”的全部活动会话都会立即失效。`, confirmLabel: "强制退出", tone: "danger" })) return
-    try { const result = await projectClient.identity.users.forceLogout(String(record.id)); setNotice(`已撤销 ${result.revoked_sessions} 个会话`) } catch (cause) { setError(cause) }
-  }
-
-  async function showSecurity(record: SourceRecord) {
-    try { setSecurity({ member: record, detail: await projectClient.identity.users.security(String(record.id)) }) } catch (cause) { setError(cause) }
-  }
-
   async function showRoles(record: SourceRecord) {
     try {
       const [assignments, assignable, effective] = await Promise.all([
@@ -82,42 +62,28 @@ export function MembersPage({ session, serviceAccounts = false }: { session: Ide
     } catch (cause) { setError(cause) }
   }
 
-  async function resendInvitation(record: SourceRecord) {
-    if (!await confirm({ title: "重新发送设密邀请", description: `将向“${String(record.email)}”重新发送一次性邀请，旧链接会按 Identity 策略失效。`, confirmLabel: "重新发送" })) return
-    try {
-      const receipt = await projectClient.identity.users.resendInvitation(String(record.id))
-      setNotice(`邀请已重新发送，有效期至 ${formatDate(receipt.expires_at)}`)
-    } catch (cause) { setError(cause) }
-  }
-
   return <div className="workspace-page">
-    <PageHeader eyebrow="Identity Account Authority" title={serviceAccounts ? "服务账号" : "用户管理"} description={serviceAccounts ? "非人账号仍由 Identity 持有。这里创建明确的 service / automation 主体，不借用员工账号。" : "管理员可以邀请或创建本地账号、停用或启用登录、解锁账号、强制退出会话并核对 MFA 与有效权限。"} action={serviceAccounts ? canCreate ? <Button onClick={() => setCreationMode("direct")}><Plus />新建{noun}</Button> : undefined : <div className="heading-actions">{canInvite && <Button onClick={() => setCreationMode("invite")}><MailPlus />邀请用户</Button>}{canCreate && <Button variant="outline" onClick={() => setCreationMode("direct")}><Plus />直接创建</Button>}</div>} />
+    <PageHeader eyebrow="Identity Account Authority" title="服务账号" description="非人账号仍由 Identity 持有。这里创建明确的 service / automation 主体，不借用员工账号。" action={canCreate ? <Button onClick={() => setCreating(true)}><Plus />新建{noun}</Button> : undefined} />
     <OwnerStrip />
     <Toolbar query={query} setQuery={setQuery} total={visible.length} noun={noun} />
     <Notices notice={notice} error={error} retry={load} close={() => setNotice("")} />
-    {initialPassword && <div className="notice success"><KeyRound /><span>一次性初始密码：<code>{initialPassword}</code>。请立即安全交付给用户，关闭后不会再次显示。</span><button aria-label="关闭初始密码" onClick={() => setInitialPassword("")}><X /></button></div>}
-    <div className="data-region" aria-busy={loading}>{loading ? <Loading /> : visible.length ? <table className="data-table"><thead><tr><th>{noun}</th><th>登录标识</th><th>类型</th><th>组织</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead><tbody>{visible.map((record) => <tr key={String(record.id)}><td data-label={noun}>{String(record.name ?? "—")}</td><td data-label="登录标识">{String(record.email ?? "—")}</td><td data-label="类型">{String(record.account_type ?? "—")}</td><td data-label="组织" className="mono">{String(record.org_id ?? "—")}</td><td data-label="状态"><Status value={String(record.status)} /></td><td data-label="更新时间">{formatDate(record.updated_at)}</td><td data-label="操作" className="row-actions">{canListCredentials && <Button variant="ghost" size="icon" aria-label="服务凭据" onClick={() => setCredentialAccount(record)}><KeyRound /></Button>}{canListRoles && <Button variant="ghost" size="icon" aria-label="角色与权限" onClick={() => void showRoles(record)}><UserCog /></Button>}{canReadSecurity && !serviceAccounts && <Button variant="ghost" size="icon" aria-label="账号安全" onClick={() => void showSecurity(record)}><ShieldCheck /></Button>}{canResendInvitation && <Button variant="ghost" size="icon" aria-label="重发邀请" onClick={() => void resendInvitation(record)}><MailPlus /></Button>}{canDisable && <Button variant="ghost" size="sm" onClick={() => void setStatus(record)}>{record.status === "active" ? "停用" : "启用"}</Button>}{canUnlock && record.status === "locked" && <Button variant="ghost" size="icon" aria-label="解锁" onClick={() => void unlock(record)}><RefreshCw /></Button>}{canForceLogout && !serviceAccounts && <Button variant="ghost" size="icon" aria-label="强制退出" onClick={() => void forceLogout(record)}><LogOut /></Button>}</td></tr>)}</tbody></table> : <Empty icon={<UserRound />} title={`还没有${noun}`} description={serviceAccounts ? "创建专用服务主体后再配置最小权限凭据。" : "邀请第一名工程师并为其分配职业角色。"} action={canInvite ? () => setCreationMode("invite") : canCreate ? () => setCreationMode("direct") : undefined} />}</div>
-    {creationMode && <UserEditor serviceAccount={serviceAccounts} invitation={creationMode === "invite"} onClose={() => setCreationMode(null)} onSubmit={async (value) => {
+    {initialPassword && <div className="notice success"><KeyRound /><span>一次性初始密码：<code>{initialPassword}</code>。请立即通过独立安全渠道交付给服务负责人，关闭后不会再次显示。</span><button aria-label="关闭初始密码" onClick={() => setInitialPassword("")}><X /></button></div>}
+    <div className="data-region" aria-busy={loading}>{loading ? <Loading /> : visible.length ? <table className="data-table"><thead><tr><th>{noun}</th><th>登录标识</th><th>类型</th><th>组织</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead><tbody>{visible.map((record) => <tr key={String(record.id)}><td data-label={noun}>{String(record.name ?? "—")}</td><td data-label="登录标识">{String(record.email ?? "—")}</td><td data-label="类型">{String(record.account_type ?? "—")}</td><td data-label="组织" className="mono">{String(record.org_id ?? "—")}</td><td data-label="状态"><Status value={String(record.status)} /></td><td data-label="更新时间">{formatDate(record.updated_at)}</td><td data-label="操作" className="row-actions">{canListCredentials && <Button variant="ghost" size="icon" aria-label="服务凭据" onClick={() => setCredentialAccount(record)}><KeyRound /></Button>}{canListRoles && <Button variant="ghost" size="icon" aria-label="角色与权限" onClick={() => void showRoles(record)}><UserCog /></Button>}{canDisable && <Button variant="ghost" size="sm" onClick={() => void setStatus(record)}>{record.status === "active" ? "停用" : "启用"}</Button>}</td></tr>)}</tbody></table> : <Empty icon={<UserRound />} title={`还没有${noun}`} description="创建专用服务主体后再配置最小权限凭据。" action={canCreate ? () => setCreating(true) : undefined} />}</div>
+    {creating && <ServiceAccountEditor onClose={() => setCreating(false)} onSubmit={async (value) => {
       const input = { user_id: businessID("user"), locale: "zh-CN", timezone: "Asia/Shanghai", status: "active", ...value }
-      const record = creationMode === "invite" ? await projectClient.identity.users.invite(input) : await projectClient.identity.users.create(input)
-      setCreationMode(null)
-      if (creationMode === "invite") {
-        const invitation = record.invitation as SourceRecord | undefined
-        setNotice(invitation?.status === "failed" ? `用户已创建，但邀请投递失败：${String(record.delivery_error ?? "未知错误")}` : `邀请已发送，有效期至 ${formatDate(invitation?.expires_at)}`)
-      } else {
-        setInitialPassword(String(record.initial_password ?? "")); setNotice(`${noun}已创建`)
-      }
+      const record = await projectClient.identity.users.create(input)
+      setCreating(false)
+      setInitialPassword(String(record.initial_password ?? "")); setNotice(`${noun}已创建`)
       load()
     }} />}
-    {security && <SecurityDialog member={security.member} detail={security.detail} canRevokeMFA={canRevokeMFA} onRevokeMFA={async (factorID) => { await projectClient.identity.users.revokeMFA(String(security.member.id), factorID); setNotice("MFA 因子已撤销"); setSecurity({ member: security.member, detail: await projectClient.identity.users.security(String(security.member.id)) }) }} onClose={() => setSecurity(null)} />}
     {credentialAccount && <ServiceCredentialDialog account={credentialAccount} canCreate={canCreateCredential} canRotate={canRotateCredential} canRevoke={canRevokeCredential} onClose={() => setCredentialAccount(null)} />}
     {roles && <RoleAssignmentDialog state={roles} canAssign={canAssignRole} canRevoke={canRevokeRole} onRefresh={async () => { const id = String(roles.member.id); const [assignments, assignable, effective] = await Promise.all([projectClient.identity.users.roleAssignments(id), projectClient.identity.users.assignableRoles(id), projectClient.identity.users.effectiveAccess(id)]); setRoles({ member: roles.member, assignments, assignable, effective }) }} onClose={() => setRoles(null)} />}
   </div>
 }
 
-function UserEditor({ serviceAccount, invitation, onClose, onSubmit }: { serviceAccount: boolean; invitation: boolean; onClose: () => void; onSubmit: (value: Record<string, unknown>) => Promise<void> }) {
-  const [value, setValue] = useState<Record<string, unknown>>({ name: "", email: "", org_id: "", account_type: serviceAccount ? "service" : "human", worker_type: serviceAccount ? "" : "employee", worker_no: "" })
-  return <Editor title={invitation ? "邀请用户" : `新建${serviceAccount ? "服务账号" : "用户"}`} submittingLabel={invitation ? "发送邀请" : "创建"} onClose={onClose} onSubmit={() => onSubmit({ ...value, worker_type: optional(value.worker_type), worker_no: optional(value.worker_no) })}><label className="form-field"><span>名称<em>必填</em></span><Input required value={String(value.name)} onChange={(event) => setValue((current) => ({ ...current, name: event.target.value }))} /></label><label className="form-field"><span>邮箱 / 登录标识<em>必填</em></span><Input required type="email" value={String(value.email)} onChange={(event) => setValue((current) => ({ ...current, email: event.target.value }))} /></label><label className="form-field"><span>组织 ID<em>必填</em></span><Input required value={String(value.org_id)} onChange={(event) => setValue((current) => ({ ...current, org_id: event.target.value }))} /></label>{serviceAccount && <label className="form-field"><span>账号类型</span><select value={String(value.account_type)} onChange={(event) => setValue((current) => ({ ...current, account_type: event.target.value }))}><option value="service">Service</option><option value="automation">Automation</option></select></label>}{!serviceAccount && <label className="form-field"><span>人员类型</span><select value={String(value.worker_type)} onChange={(event) => setValue((current) => ({ ...current, worker_type: event.target.value }))}><option value="employee">员工</option><option value="contractor">承包人员</option><option value="partner_staff">合作方人员</option><option value="temporary">临时人员</option></select></label>}<label className="form-field"><span>工号</span><Input value={String(value.worker_no)} onChange={(event) => setValue((current) => ({ ...current, worker_no: event.target.value }))} /></label></Editor>
+function ServiceAccountEditor({ onClose, onSubmit }: { onClose: () => void; onSubmit: (value: Record<string, unknown>) => Promise<void> }) {
+  const [value, setValue] = useState<Record<string, unknown>>({ name: "", email: "", org_id: "", account_type: "service", worker_no: "" })
+  return <Editor title="新建服务账号" submittingLabel="创建" onClose={onClose} onSubmit={() => onSubmit({ ...value, worker_no: optional(value.worker_no) })}><label className="form-field"><span>名称<em>必填</em></span><Input required value={String(value.name)} onChange={(event) => setValue((current) => ({ ...current, name: event.target.value }))} /></label><label className="form-field"><span>邮箱 / 登录标识<em>必填</em></span><Input required type="email" value={String(value.email)} onChange={(event) => setValue((current) => ({ ...current, email: event.target.value }))} /></label><label className="form-field"><span>组织 ID<em>必填</em></span><Input required value={String(value.org_id)} onChange={(event) => setValue((current) => ({ ...current, org_id: event.target.value }))} /></label><label className="form-field"><span>账号类型</span><select value={String(value.account_type)} onChange={(event) => setValue((current) => ({ ...current, account_type: event.target.value }))}><option value="service">Service</option><option value="automation">Automation</option></select></label><label className="form-field"><span>工号</span><Input value={String(value.worker_no)} onChange={(event) => setValue((current) => ({ ...current, worker_no: event.target.value }))} /></label></Editor>
 }
 
 function ServiceCredentialDialog({ account, canCreate, canRotate, canRevoke, onClose }: { account: SourceRecord; canCreate: boolean; canRotate: boolean; canRevoke: boolean; onClose: () => void }) {
@@ -185,19 +151,6 @@ function serviceCredentialDefaultExpiry() {
   const value = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
   const local = new Date(value.getTime() - value.getTimezoneOffset() * 60 * 1000)
   return local.toISOString().slice(0, 16)
-}
-
-function SecurityDialog({ member, detail, canRevokeMFA, onRevokeMFA, onClose }: { member: SourceRecord; detail: SourceRecord; canRevokeMFA: boolean; onRevokeMFA: (factorID: string) => Promise<void>; onClose: () => void }) {
-  const confirm = useConfirmation()
-  const [error, setError] = useState<unknown>(null)
-  const credential = (detail.credential ?? {}) as SourceRecord
-  const sessions = Array.isArray(detail.sessions) ? detail.sessions : []
-  const factors = (Array.isArray(detail.mfa_factors) ? detail.mfa_factors : []).filter((value): value is SourceRecord => Boolean(value) && typeof value === "object" && !Array.isArray(value))
-  async function revokeFactor(factor: SourceRecord) {
-    if (!await confirm({ title: "撤销 MFA 因子", description: `“${String(factor.label ?? factor.type ?? "MFA 因子")}”将不能再用于登录验证。`, confirmLabel: "撤销因子", tone: "danger" })) return
-    try { await onRevokeMFA(String(factor.id)) } catch (cause) { setError(cause) }
-  }
-  return <AccessibleDialog ariaLabel={`${String(member.name)} 的账号安全`} className="editor-dialog" onClose={onClose}><header><div><p className="page-eyebrow">Identity Security</p><h2>{String(member.name)} 的账号安全</h2></div><Button variant="ghost" size="icon" aria-label="关闭对话框" onClick={onClose}><X /></Button></header><div className="editor-fields"><div className="account-context"><span>MFA</span><strong>{detail.mfa_enabled ? `已启用 · ${factors.length} 个因子` : "未启用"}</strong></div>{factors.map((factor) => <div className="account-context" key={String(factor.id)}><span>{String(factor.label ?? factor.type ?? "MFA 因子")}</span><strong>{String(factor.status ?? "active")}{canRevokeMFA && <Button variant="ghost" size="sm" onClick={() => void revokeFactor(factor)}>撤销</Button>}</strong></div>)}<div className="account-context"><span>活动会话</span><strong>{String(detail.active_sessions ?? sessions.length)}</strong></div><div className="account-context"><span>最近登录</span><strong>{formatDate(detail.last_login_at ?? credential.last_login_at)}</strong></div><div className="account-context"><span>密码状态</span><strong>{credential.must_change_password ? "必须更新密码" : "正常"}</strong></div>{error != null && <FailureNotice cause={error} compact />}</div><footer><Button onClick={onClose}>关闭</Button></footer></AccessibleDialog>
 }
 
 function RoleAssignmentDialog({ state, canAssign, canRevoke, onRefresh, onClose }: { state: { member: SourceRecord; assignments: SourceRecord[]; assignable: SourceRecord[]; effective: SourceRecord }; canAssign: boolean; canRevoke: boolean; onRefresh: () => Promise<void>; onClose: () => void }) {

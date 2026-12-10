@@ -1026,7 +1026,7 @@ export const projectClient = {
   clientPolicies: resourceClient("client-policies"),
   enterpriseSettings: resourceClient("enterprise-settings"),
   assetBindings: resourceClient("asset-bindings"),
-  members() {
+  serviceAccounts() {
     return projectRequest<SourceRecord[] | null>("/api/identity/users").then((items) => identityResources(items, "user_id"))
   },
   roles() {
@@ -1061,14 +1061,8 @@ export const projectClient = {
     },
     users: {
       create: (input: Record<string, unknown>) => projectRequest<SourceRecord>("/api/identity/users", { method: "POST", body: JSON.stringify(input) }).then((record) => identityResource(record, "user_id")),
-      invite: (input: Record<string, unknown>) => projectRequest<SourceRecord>("/api/identity/invitations", { method: "POST", body: JSON.stringify(input) }).then((record) => identityResource(record, "user_id")),
-      resendInvitation: (id: string) => projectRequest<SourceRecord>(`/api/identity/users/${encodeURIComponent(id)}/invitation`, { method: "POST", body: "{}" }),
       disableImpact: (id: string) => projectRequest<SourceRecord>(`/api/identity/users/${encodeURIComponent(id)}/disable-impact`),
       setStatus: (id: string, status: "active" | "disabled") => projectRequest<void>(`/api/identity/users/${encodeURIComponent(id)}/${status === "active" ? "enable" : "disable"}`, { method: "POST", body: "{}" }),
-      unlock: (id: string) => projectRequest<SourceRecord>(`/api/identity/users/${encodeURIComponent(id)}/unlock`, { method: "POST", body: "{}" }),
-      forceLogout: (id: string) => projectRequest<{ revoked_sessions: number }>(`/api/identity/users/${encodeURIComponent(id)}/force-logout`, { method: "POST", headers: identityIdempotencyHeaders("force_logout"), body: "{}" }),
-      security: (id: string) => projectRequest<SourceRecord>(`/api/identity/users/${encodeURIComponent(id)}/security`),
-      revokeMFA: (id: string, factorID: string) => projectRequest<SourceRecord>(`/api/identity/users/${encodeURIComponent(id)}/mfa/${encodeURIComponent(factorID)}`, { method: "DELETE" }),
       roleAssignments: (id: string) => projectRequest<SourceRecord[] | null>(`/api/identity/users/${encodeURIComponent(id)}/role-assignments`).then((items) => items ?? []),
       assignableRoles: (id: string) => projectRequest<SourceRecord[] | null>(`/api/identity/users/${encodeURIComponent(id)}/assignable-roles`).then((items) => identityResources(items, "role_id")),
       assignRole: async (id: string, roleID: string, grantReason: string) => {

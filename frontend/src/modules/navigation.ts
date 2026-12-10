@@ -1,4 +1,4 @@
-import { Activity, Cpu, KeyRound, Network, ReceiptText, Server, ShieldCheck, type LucideIcon } from "lucide-react"
+import { Activity, Cpu, KeyRound, Network, ReceiptText, Server, ShieldCheck, Users, type LucideIcon } from "lucide-react"
 
 import type { NavigationGroup, NavigationItem } from "../navigation"
 import type { ConsoleSourceModule, SupportedLocale } from "./contracts"
@@ -19,6 +19,7 @@ const icons: Record<string, LucideIcon> = {
   activity: Activity,
   server: Server,
   network: Network,
+  users: Users,
 }
 
 export function mergeSourceNavigation(

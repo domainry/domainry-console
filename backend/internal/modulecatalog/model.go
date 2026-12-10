@@ -28,7 +28,7 @@ var (
 	capabilityPattern   = regexp.MustCompile(`^[a-z][a-z0-9_.:-]{0,127}$`)
 	exportPattern       = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]{0,127}$`)
 	navigationGroups    = map[string]struct{}{"identity": {}, "resources": {}, "development": {}, "security": {}, "overview": {}}
-	navigationIcons     = map[string]struct{}{"key-round": {}, "cpu": {}, "receipt-text": {}, "shield-check": {}, "activity": {}, "server": {}}
+	navigationIcons     = map[string]struct{}{"key-round": {}, "cpu": {}, "receipt-text": {}, "shield-check": {}, "activity": {}, "server": {}, "network": {}, "users": {}}
 	reservedShellRoutes = map[string]struct{}{"/overview": {}}
 )
 
