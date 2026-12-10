@@ -43,17 +43,6 @@ const sourceDescriptors: Record<string, Descriptor> = {
       { key: "org_id", label: "组织", mono: true }, { key: "status", label: "状态" }, { key: "updated_at", label: "更新时间", format: formatDate },
     ],
   },
-  roles: {
-    eyebrow: "组织与权限",
-    title: "角色权限",
-    description: "角色定义、Capability 和 Data Scope 归 Identity；前端菜单只做展示收敛，后端仍逐请求鉴权。",
-    sourceOwner: "praxis-identity",
-    load: () => projectClient.roles(),
-    columns: [
-      { key: "label", label: "角色" }, { key: "key", label: "Key", mono: true }, { key: "scope_type", label: "作用域" },
-      { key: "source_owner", label: "定义来源", mono: true }, { key: "status", label: "状态" },
-    ],
-  },
   notifications: {
     eyebrow: "资源与消费",
     title: "通知中心",

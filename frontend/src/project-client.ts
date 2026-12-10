@@ -447,18 +447,6 @@ export type AccessGovernanceReports = {
   authorization_drift: string[]
 }
 
-export type RoleChangeImpact = {
-  role_key: string
-  affected_user_count: number
-  profile_types: string[]
-  added_permissions: string[]
-  removed_permissions: string[]
-  affected_objects: string[]
-  affected_actions: string[]
-  sensitive_fields: string[]
-  high_risk_capabilities: string[]
-}
-
 export type AccessReviewPermissionState = {
   permission_key: string
   state: string
@@ -1095,75 +1083,6 @@ export const projectClient = {
         method: "DELETE",
         headers: identityIdempotencyHeaders("service_credential_revoke"),
       }),
-    },
-    roles: {
-      catalog: () => projectRequest<SourceRecord[] | null>("/api/identity/permissions").then((items) => items ?? []),
-      detail: async (id: string) => {
-        const response = await projectResponse<SourceRecord>(`/api/identity/roles/${encodeURIComponent(id)}/governance-detail`)
-        const schemaHash = response.headers.get("X-Resource-Hash")?.trim()
-        if (!schemaHash) throw new Error("Identity 未返回角色并发资源哈希")
-        return { detail: response.data, schemaHash }
-      },
-      permissions: async (id: string) => {
-        const response = await projectResponse<SourceRecord[] | null>(`/api/identity/roles/${encodeURIComponent(id)}/permissions`)
-        const schemaHash = response.headers.get("X-Resource-Hash")?.trim()
-        if (!schemaHash) throw new Error("Identity 未返回角色权限并发资源哈希")
-        return { items: response.data ?? [], schemaHash }
-      },
-      fieldPermissions: async (id: string) => {
-        const response = await projectResponse<SourceRecord[] | null>(`/api/identity/roles/${encodeURIComponent(id)}/field-permissions`)
-        const schemaHash = response.headers.get("X-Resource-Hash")?.trim()
-        if (!schemaHash) throw new Error("Identity 未返回字段权限并发资源哈希")
-        return { items: response.data ?? [], schemaHash }
-      },
-      impactPreview: (id: string, role: SourceRecord) => projectRequest<RoleChangeImpact>(`/api/identity/roles/${encodeURIComponent(id)}/impact-preview`, {
-        method: "POST",
-        body: JSON.stringify({ role }),
-      }),
-      create: async (role: Record<string, unknown>, businessReason: string) => {
-        const response = await projectResponse<SourceRecord>("/api/identity/roles", {
-          method: "POST",
-          headers: identityAuthoringHeaders("role", ""),
-          body: JSON.stringify({ role, business_reason: businessReason }),
-        })
-        return identityResource(response.data, "key")
-      },
-      update: async (id: string, input: { name: string; description: string; business_reason: string }) => {
-        const current = await projectClient.identity.roles.detail(id)
-        return projectRequest<SourceRecord>(`/api/identity/roles/${encodeURIComponent(id)}`, {
-          method: "PATCH",
-          headers: identityAuthoringHeaders("role", current.schemaHash),
-          body: JSON.stringify(input),
-        })
-      },
-      remove: async (id: string, businessReason: string) => {
-        const current = await projectClient.identity.roles.detail(id)
-        return projectRequest<void>(`/api/identity/roles/${encodeURIComponent(id)}`, {
-          method: "DELETE",
-          headers: identityAuthoringHeaders("role", current.schemaHash),
-          body: JSON.stringify({ business_reason: businessReason }),
-        })
-      },
-      publishPermissions: async (id: string, permissions: SourceRecord[], businessReason: string, schemaHash: string) => {
-        const response = await projectResponse<SourceRecord[] | null>(`/api/identity/roles/${encodeURIComponent(id)}/permissions`, {
-          method: "PUT",
-          headers: identityAuthoringHeaders("role-permissions", schemaHash),
-          body: JSON.stringify({ permissions, business_reason: businessReason }),
-        })
-        const nextHash = response.headers.get("X-Resource-Hash")?.trim()
-        if (!nextHash) throw new Error("Identity 未返回发布后的角色权限哈希")
-        return { items: response.data ?? [], schemaHash: nextHash }
-      },
-      publishFieldPermissions: async (id: string, fieldPermissions: SourceRecord[], businessReason: string, schemaHash: string) => {
-        const response = await projectResponse<SourceRecord[] | null>(`/api/identity/roles/${encodeURIComponent(id)}/field-permissions`, {
-          method: "PUT",
-          headers: identityAuthoringHeaders("role-field-permissions", schemaHash),
-          body: JSON.stringify({ field_permissions: fieldPermissions, business_reason: businessReason }),
-        })
-        const nextHash = response.headers.get("X-Resource-Hash")?.trim()
-        if (!nextHash) throw new Error("Identity 未返回发布后的字段权限哈希")
-        return { items: response.data ?? [], schemaHash: nextHash }
-      },
     },
     access: {
       reports: () => projectRequest<AccessGovernanceReports>("/api/identity/access/report"),
