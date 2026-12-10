@@ -368,56 +368,6 @@ export type AuditExportPrepared = {
   expires_at: string
 }
 
-export type AccessGovernanceReports = {
-  orphan_permissions: string[]
-  roles_without_members: string[]
-  expired_entitlements: SourceRecord[]
-  unbound_assignments: SourceRecord[]
-  authorization_drift: string[]
-}
-
-export type AccessReviewPermissionState = {
-  permission_key: string
-  state: string
-  definition_status?: string
-  enabled: boolean
-  source_owner?: string
-}
-
-export type AccessReviewItem = {
-  review_item_id: string
-  review_id: string
-  user_id: string
-  role_id: string
-  role_key: string
-  risk_level: string
-  priority: string
-  priority_reasons?: string[]
-  permission_states?: AccessReviewPermissionState[]
-  last_used_at?: string
-  status: string
-  decision?: "keep" | "revoke" | "reduce_scope" | "set_expiry"
-  replacement_role_id?: string
-  expires_at?: string
-  reviewer_id?: string
-  reason?: string
-  decided_at?: string
-  version: number
-}
-
-export type AccessReview = {
-  review_id: string
-  tenant_id: string
-  period_start: string
-  period_end: string
-  due_at: string
-  status: "open" | "completed"
-  created_by: string
-  created_at: string
-  updated_at: string
-  items: AccessReviewItem[]
-}
-
 export type IntegrationConnection = {
   key: string
   tenant_id?: string
@@ -932,31 +882,6 @@ export const projectClient = {
   assetBindings: resourceClient("asset-bindings"),
   roles() {
     return projectRequest<SourceRecord[] | null>("/api/identity/roles").then((items) => identityResources(items, "role_id"))
-  },
-  identity: {
-    access: {
-      reports: () => projectRequest<AccessGovernanceReports>("/api/identity/access/report"),
-      reviews: (status = "") => {
-        const query = new URLSearchParams()
-        if (status) query.set("status", status)
-        const suffix = query.size ? `?${query.toString()}` : ""
-        return projectRequest<{ items: AccessReview[]; total: number }>(`/api/identity/access-reviews${suffix}`)
-      },
-      createReview: (input: { period_start: string; period_end: string; due_at: string }) => projectRequest<AccessReview>("/api/identity/access-reviews", {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-      decideReviewItem: (itemID: string, input: {
-        decision: "keep" | "revoke" | "reduce_scope" | "set_expiry"
-        replacement_role_id?: string
-        expires_at?: string
-        reason: string
-        expected_version: number
-      }) => projectRequest<{ item: AccessReviewItem; replayed: boolean }>(`/api/identity/access-review-items/${encodeURIComponent(itemID)}/decision`, {
-        method: "POST",
-        body: JSON.stringify({ ...input, idempotency_key: `praxis-console_access-review_${crypto.randomUUID()}` }),
-      }),
-    },
   },
   notifications(query = "") {
     const params = new URLSearchParams({ mailbox: "inbox", limit: "50" })

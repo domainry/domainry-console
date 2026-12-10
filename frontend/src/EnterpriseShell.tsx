@@ -11,7 +11,6 @@ import { OverviewPage } from "@/pages/OverviewPage"
 import { OwnerCollectionPage, sourcePageExists } from "@/pages/OwnerCollectionPage"
 import { AccessDeniedPage, PlannedOwnerPage } from "@/pages/PlannedOwnerPage"
 import { ConsoleResourcePage, resourceDescriptors } from "@/pages/ConsoleResourcePage"
-import { AccessPoliciesPage } from "@/pages/AccessPoliciesPage"
 import { IntegrationsPage } from "@/pages/IntegrationsPage"
 import { AutomationsPage } from "@/pages/AutomationsPage"
 import { DeliveryPage } from "@/pages/DeliveryPage"
@@ -428,7 +427,6 @@ function renderPage(
     return <SourceModuleCatalogState locale={locale} failed={moduleCatalogStatus === "failed"} />
   }
   if (!accessible) return <AccessDeniedPage />
-  if (route === "access-policies") return <AccessPoliciesPage session={session} />
   if (route === "integrations") return <IntegrationsPage session={session} />
   if (route === "automations") return <AutomationsPage session={session} />
   if (route === "deployment") return <DeliveryPage />
