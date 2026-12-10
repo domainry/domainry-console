@@ -853,19 +853,6 @@ function mutationHeaders(expectedUpdatedAt?: string) {
   return headers
 }
 
-function identityAuthoringHeaders(owner: string, expectedHash: string) {
-  const key = `console_${owner}_${crypto.randomUUID()}`
-  return new Headers({
-    "Builder-Task-ID": `praxis-console.${owner}.${key}`,
-    "Idempotency-Key": key,
-    "Expected-Schema-Hash": expectedHash,
-  })
-}
-
-function identityIdempotencyHeaders(owner: string) {
-  return new Headers({ "Idempotency-Key": `praxis-console_${owner}_${crypto.randomUUID()}` })
-}
-
 function identityResource<T extends Record<string, unknown>>(value: T, key: string) {
   const id = value[key]
   if (typeof id !== "string" || !id.trim()) throw new Error(`Identity 返回的数据缺少 ${key}`)
@@ -1014,9 +1001,6 @@ export const projectClient = {
   clientPolicies: resourceClient("client-policies"),
   enterpriseSettings: resourceClient("enterprise-settings"),
   assetBindings: resourceClient("asset-bindings"),
-  serviceAccounts() {
-    return projectRequest<SourceRecord[] | null>("/api/identity/users").then((items) => identityResources(items, "user_id"))
-  },
   roles() {
     return projectRequest<SourceRecord[] | null>("/api/identity/roles").then((items) => identityResources(items, "role_id"))
   },
@@ -1045,43 +1029,6 @@ export const projectClient = {
       verify: (domainID: string) => projectRequest<IdentityEnterpriseDomain>(`/api/identity/enterprise-domains/${encodeURIComponent(domainID)}/verify`, {
         method: "POST",
         body: "{}",
-      }),
-    },
-    users: {
-      create: (input: Record<string, unknown>) => projectRequest<SourceRecord>("/api/identity/users", { method: "POST", body: JSON.stringify(input) }).then((record) => identityResource(record, "user_id")),
-      disableImpact: (id: string) => projectRequest<SourceRecord>(`/api/identity/users/${encodeURIComponent(id)}/disable-impact`),
-      setStatus: (id: string, status: "active" | "disabled") => projectRequest<void>(`/api/identity/users/${encodeURIComponent(id)}/${status === "active" ? "enable" : "disable"}`, { method: "POST", body: "{}" }),
-      roleAssignments: (id: string) => projectRequest<SourceRecord[] | null>(`/api/identity/users/${encodeURIComponent(id)}/role-assignments`).then((items) => items ?? []),
-      assignableRoles: (id: string) => projectRequest<SourceRecord[] | null>(`/api/identity/users/${encodeURIComponent(id)}/assignable-roles`).then((items) => identityResources(items, "role_id")),
-      assignRole: async (id: string, roleID: string, grantReason: string) => {
-        const path = `/api/identity/users/${encodeURIComponent(id)}/role-assignments`
-        const current = await projectResponse<SourceRecord[] | null>(path)
-        const expectedHash = current.headers.get("X-Resource-Hash")?.trim()
-        if (!expectedHash) throw new Error("Identity 未返回角色分配并发资源哈希")
-        return projectRequest<SourceRecord>(path, {
-          method: "POST",
-          headers: identityAuthoringHeaders("role-assignment", expectedHash),
-          body: JSON.stringify({ role_id: roleID, grant_reason: grantReason }),
-        })
-      },
-      revokeRole: (id: string, roleID: string) => projectRequest<void>(`/api/identity/users/${encodeURIComponent(id)}/role-assignments/${encodeURIComponent(roleID)}`, { method: "DELETE" }),
-      effectiveAccess: (id: string) => projectRequest<SourceRecord>(`/api/identity/users/${encodeURIComponent(id)}/effective-access`),
-    },
-    serviceCredentials: {
-      list: (userID: string) => projectRequest<SourceRecord[] | null>(`/api/identity/service-accounts/${encodeURIComponent(userID)}/credentials`).then((items) => items ?? []),
-      create: (userID: string, input: Record<string, unknown>) => projectRequest<SourceRecord>(`/api/identity/service-accounts/${encodeURIComponent(userID)}/credentials`, {
-        method: "POST",
-        headers: identityIdempotencyHeaders("service_credential_create"),
-        body: JSON.stringify(input),
-      }),
-      rotate: (userID: string, credentialID: string) => projectRequest<SourceRecord>(`/api/identity/service-accounts/${encodeURIComponent(userID)}/credentials/${encodeURIComponent(credentialID)}/rotate`, {
-        method: "POST",
-        headers: identityIdempotencyHeaders("service_credential_rotate"),
-        body: "{}",
-      }),
-      revoke: (userID: string, credentialID: string) => projectRequest<void>(`/api/identity/service-accounts/${encodeURIComponent(userID)}/credentials/${encodeURIComponent(credentialID)}`, {
-        method: "DELETE",
-        headers: identityIdempotencyHeaders("service_credential_revoke"),
       }),
     },
     access: {

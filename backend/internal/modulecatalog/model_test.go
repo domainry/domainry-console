@@ -15,7 +15,7 @@ func TestCatalogValidationAcceptsPinnedSourceOwnerModule(t *testing.T) {
 }
 
 func TestCatalogValidationAcceptsIdentitySourceNavigationIcons(t *testing.T) {
-	for _, icon := range []string{"network", "users"} {
+	for _, icon := range []string{"network", "users", "bot"} {
 		t.Run(icon, func(t *testing.T) {
 			catalog := validTestCatalog()
 			catalog.Modules[0].Navigation[0].Icon = icon

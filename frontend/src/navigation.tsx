@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react"
 import {
-  AppWindow, Archive, BarChart3, Bell, Blocks, Bot,
+  AppWindow, Archive, BarChart3, Bell, Blocks,
   Boxes, Braces, Building2, CircleDollarSign, Cloud, Code2,
   Fingerprint, LayoutDashboard, LockKeyhole,
   FileClock, Network, PlugZap, Rocket, ScrollText, Server, Settings2,
@@ -36,7 +36,6 @@ export const navigationGroups: NavigationGroup[] = [
       { key: "members", label: "用户管理", icon: Users, permission: "identity.users.", sourceOwner: "praxis-identity" },
       { key: "roles", label: "角色权限", icon: ShieldCheck, permission: "identity.roles.", sourceOwner: "praxis-identity" },
       { key: "identity", label: "身份认证", icon: Fingerprint, permission: "auth.providers.", sourceOwner: "praxis-identity" },
-      { key: "service-users", label: "服务账号", icon: Bot, permission: "identity.users.", sourceOwner: "praxis-identity" },
       { key: "devices", label: "设备管理", icon: AppWindow, permission: "device_registration.", sourceOwner: "praxis-console" },
     ],
   },
