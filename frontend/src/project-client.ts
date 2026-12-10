@@ -888,25 +888,6 @@ function identityResources<T extends Record<string, unknown>>(value: T[] | null,
   return (value ?? []).map((item) => identityResource(item, key))
 }
 
-function identityAuthoringResource<T extends Record<string, unknown>>(value: T | { resource: T }): T {
-  if ("resource" in value && value.resource && typeof value.resource === "object" && !Array.isArray(value.resource)) {
-    return value.resource as T
-  }
-  return value as T
-}
-
-async function identityUpdate<T extends Record<string, unknown>>(path: string, key: string, patch: Record<string, unknown>, owner: string) {
-  const current = await projectResponse<T>(path)
-  const expectedHash = current.headers.get("X-Resource-Hash")?.trim()
-  if (!expectedHash) throw new Error("Identity 未返回并发资源哈希")
-  const response = await projectRequest<T | { resource: T }>(path, {
-    method: "PATCH",
-    headers: identityAuthoringHeaders(owner, expectedHash),
-    body: JSON.stringify({ ...current.data, ...patch }),
-  })
-  return identityResource(identityAuthoringResource(response), key)
-}
-
 function schedulerCommandHeaders(reason: string, confirmed = false) {
   const key = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}`
   const headers = new Headers({
@@ -1045,9 +1026,6 @@ export const projectClient = {
   clientPolicies: resourceClient("client-policies"),
   enterpriseSettings: resourceClient("enterprise-settings"),
   assetBindings: resourceClient("asset-bindings"),
-  organizations() {
-    return projectRequest<SourceRecord[] | null>("/api/identity/organization-units").then((items) => identityResources(items, "organization_unit_id"))
-  },
   members() {
     return projectRequest<SourceRecord[] | null>("/api/identity/users").then((items) => identityResources(items, "user_id"))
   },
@@ -1080,17 +1058,6 @@ export const projectClient = {
         method: "POST",
         body: "{}",
       }),
-    },
-    organizations: {
-      create: async (input: Record<string, unknown>) => {
-        const response = await projectRequest<SourceRecord | { resource: SourceRecord }>("/api/identity/organization-units", {
-          method: "POST",
-          headers: identityAuthoringHeaders("organization-unit", "empty"),
-          body: JSON.stringify(input),
-        })
-        return identityResource(identityAuthoringResource(response), "organization_unit_id")
-      },
-      update: (id: string, patch: Record<string, unknown>) => identityUpdate<SourceRecord>(`/api/identity/organization-units/${encodeURIComponent(id)}`, "organization_unit_id", patch, "organization-unit"),
     },
     users: {
       create: (input: Record<string, unknown>) => projectRequest<SourceRecord>("/api/identity/users", { method: "POST", body: JSON.stringify(input) }).then((record) => identityResource(record, "user_id")),

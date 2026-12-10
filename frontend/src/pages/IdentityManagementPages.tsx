@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
-import { Check, KeyRound, LogOut, MailPlus, Pencil, Plus, RefreshCw, Search, ShieldCheck, UserCog, UserRound, X } from "lucide-react"
+import { Check, KeyRound, LogOut, MailPlus, Plus, RefreshCw, Search, ShieldCheck, UserCog, UserRound, X } from "lucide-react"
 
 import type { IdentitySession } from "@/auth-client"
 import { AccessibleDialog } from "@/components/AccessibleDialog"
@@ -8,60 +8,6 @@ import { FailureNotice, SurfaceState } from "@/components/SurfaceState"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { projectClient, type SourceRecord } from "@/project-client"
-
-type OrganizationField = {
-  key: string
-  label: string
-  required?: boolean
-  options?: string[]
-  number?: boolean
-}
-
-const organizationFields: OrganizationField[] = [
-  { key: "name", label: "组织名称", required: true },
-  { key: "code", label: "组织代码", required: true },
-  { key: "parent_id", label: "上级组织 ID" },
-  { key: "node_type", label: "节点类型", required: true, options: ["company", "division", "department", "team", "region", "store", "warehouse"] },
-  { key: "sort_order", label: "排序", required: true, number: true },
-]
-
-export function OrganizationsPage({ session }: { session: IdentitySession }) {
-  const [items, setItems] = useState<SourceRecord[]>([])
-  const [query, setQuery] = useState("")
-  const [editing, setEditing] = useState<SourceRecord | null | undefined>(undefined)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<unknown>(null)
-  const [notice, setNotice] = useState("")
-  const canCreate = has(session, "identity.organization_units.create")
-  const canUpdate = has(session, "identity.organization_units.update")
-  const load = useCallback(() => {
-    setLoading(true); setError(null)
-    void projectClient.organizations().then(setItems).catch((cause) => setError(cause)).finally(() => setLoading(false))
-  }, [])
-  useEffect(load, [load])
-  const visible = useMemo(() => [...search(items, query)].sort((left, right) => String(left.path).localeCompare(String(right.path))), [items, query])
-
-  async function toggle(record: SourceRecord) {
-    try {
-      await projectClient.identity.organizations.update(String(record.id), { status: record.status === "active" ? "disabled" : "active" })
-      setNotice("组织状态已更新"); load()
-    } catch (cause) { setError(cause) }
-  }
-
-  return <div className="workspace-page">
-    <PageHeader eyebrow="Identity Organization Authority" title="组织管理" description="组织树、层级和状态直接写入 Identity。Console 不保存组织副本，也不允许前端绕过 Data Scope。" action={canCreate ? <Button onClick={() => setEditing(null)}><Plus />新建组织</Button> : undefined} />
-    <OwnerStrip />
-    <div className="boundary-note organization-boundary"><ShieldCheck /><span><strong>组织与授权分层</strong><small>组织这里只定义人员归属与层级；`org` / `org_child` / `target_org` 范围在角色权限页按 Capability 配置，汇报关系使用用户的经理关系。</small></span></div>
-    <Toolbar query={query} setQuery={setQuery} total={visible.length} noun="组织" />
-    <Notices notice={notice} error={error} retry={load} close={() => setNotice("")} />
-    <div className="data-region" aria-busy={loading}>{loading ? <Loading /> : visible.length ? <table className="data-table"><thead><tr><th>组织</th><th>代码</th><th>类型</th><th>层级路径</th><th>状态</th>{canUpdate && <th>操作</th>}</tr></thead><tbody>{visible.map((record) => <tr key={String(record.id)}><td data-label="组织"><span className="organization-tree-name" style={{ paddingLeft: `${Math.max(0, Number(record.depth) || 0) * 16}px` }}><i />{String(record.name ?? "—")}</span></td><td data-label="代码" className="mono">{String(record.code ?? "—")}</td><td data-label="类型">{String(record.node_type ?? "—")}</td><td data-label="层级路径" className="mono">{String(record.path ?? "—")}</td><td data-label="状态"><Status value={String(record.status)} /></td>{canUpdate && <td data-label="操作" className="row-actions"><Button variant="ghost" size="icon" aria-label="编辑组织" onClick={() => setEditing(record)}><Pencil /></Button><Button variant="ghost" size="sm" onClick={() => void toggle(record)}>{record.status === "active" ? "停用" : "启用"}</Button></td>}</tr>)}</tbody></table> : <Empty icon={<Search />} title="还没有组织" description="创建企业根组织后，再按部门和团队建立层级。" action={canCreate ? () => setEditing(null) : undefined} />}</div>
-    {editing !== undefined && <OrganizationEditor record={editing} organizations={items} onClose={() => setEditing(undefined)} onSubmit={async (value) => {
-      if (editing) await projectClient.identity.organizations.update(String(editing.id), value)
-      else await projectClient.identity.organizations.create({ organization_unit_id: businessID("orgunit"), status: "active", ...value })
-      setEditing(undefined); setNotice("组织已保存"); load()
-    }} />}
-  </div>
-}
 
 export function MembersPage({ session, serviceAccounts = false }: { session: IdentitySession; serviceAccounts?: boolean }) {
   const confirm = useConfirmation()
@@ -167,12 +113,6 @@ export function MembersPage({ session, serviceAccounts = false }: { session: Ide
     {credentialAccount && <ServiceCredentialDialog account={credentialAccount} canCreate={canCreateCredential} canRotate={canRotateCredential} canRevoke={canRevokeCredential} onClose={() => setCredentialAccount(null)} />}
     {roles && <RoleAssignmentDialog state={roles} canAssign={canAssignRole} canRevoke={canRevokeRole} onRefresh={async () => { const id = String(roles.member.id); const [assignments, assignable, effective] = await Promise.all([projectClient.identity.users.roleAssignments(id), projectClient.identity.users.assignableRoles(id), projectClient.identity.users.effectiveAccess(id)]); setRoles({ member: roles.member, assignments, assignable, effective }) }} onClose={() => setRoles(null)} />}
   </div>
-}
-
-function OrganizationEditor({ record, organizations, onClose, onSubmit }: { record: SourceRecord | null; organizations: SourceRecord[]; onClose: () => void; onSubmit: (value: Record<string, unknown>) => Promise<void> }) {
-  const [value, setValue] = useState<Record<string, unknown>>({ name: record?.name ?? "", code: record?.code ?? "", parent_id: record?.parent_id ?? "", node_type: record?.node_type ?? "department", sort_order: record?.sort_order ?? 100 })
-  const parents = organizations.filter((item) => item.id !== record?.id && item.status === "active").sort((left, right) => String(left.path).localeCompare(String(right.path)))
-  return <Editor title={record ? "编辑组织" : "新建组织"} submittingLabel="保存" onClose={onClose} onSubmit={() => onSubmit({ ...value, parent_id: optional(value.parent_id) })}><label className="form-field"><span>上级组织</span><select value={String(value.parent_id ?? "")} onChange={(event) => setValue((current) => ({ ...current, parent_id: event.target.value }))}><option value="">企业根节点</option>{parents.map((item) => <option key={String(item.id)} value={String(item.id)}>{"　".repeat(Math.max(0, Number(item.depth) || 0))}{String(item.name)} · {String(item.code)}</option>)}</select></label>{organizationFields.filter((field) => field.key !== "parent_id").map((field) => <label className="form-field" key={field.key}><span>{field.label}{field.required && <em>必填</em>}</span>{field.options ? <select value={String(value[field.key] ?? "")} onChange={(event) => setValue((current) => ({ ...current, [field.key]: event.target.value }))}>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select> : <Input required={field.required} type={field.number ? "number" : "text"} value={String(value[field.key] ?? "")} onChange={(event) => setValue((current) => ({ ...current, [field.key]: field.number ? Number(event.target.value) : event.target.value }))} />}</label>)}</Editor>
 }
 
 function UserEditor({ serviceAccount, invitation, onClose, onSubmit }: { serviceAccount: boolean; invitation: boolean; onClose: () => void; onSubmit: (value: Record<string, unknown>) => Promise<void> }) {

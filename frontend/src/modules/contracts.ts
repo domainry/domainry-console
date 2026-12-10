@@ -75,7 +75,7 @@ const digest = /^[a-f0-9]{64}$/
 const integrity = /^sha256-[A-Za-z0-9+/]{43}=$/
 const exported = /^[A-Za-z_$][A-Za-z0-9_$]{0,127}$/
 const navigationGroups = new Set(["identity", "resources", "development", "security", "overview"])
-const navigationIcons = new Set(["key-round", "cpu", "receipt-text", "shield-check", "activity", "server"])
+const navigationIcons = new Set(["key-round", "cpu", "receipt-text", "shield-check", "activity", "server", "network"])
 const reservedShellRoutes = new Set(["/overview"])
 const consoleVersion = "1.0.0"
 

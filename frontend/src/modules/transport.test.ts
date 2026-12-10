@@ -78,6 +78,41 @@ describe("Source Owner Fetch Broker", () => {
     expect(headers.get("Idempotency-Key")).toBe("request-a")
   })
 
+  it("forwards Identity authoring preconditions only inside the signed API binding", async () => {
+    const trustedFetch = targetFlow("praxis-identity")
+    vi.stubGlobal("crypto", webcrypto)
+    vi.stubGlobal("fetch", trustedFetch)
+    const { sourceModuleRequest } = await import("./transport")
+    const organizationModule: ConsoleSourceModule = {
+      ...module,
+      api_bindings: [{
+        audience: "praxis-identity",
+        path_prefixes: ["/praxis/management/"],
+        methods: ["GET", "POST", "PATCH"],
+        browser_session_path: "/api/identity/v1/auth",
+      }],
+    }
+    await sourceModuleRequest(session, organizationModule, {
+      audience: "praxis-identity",
+      path: "/praxis/management/organization-units/orgunit-1",
+      init: {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "Builder-Task-ID": "organization-unit-update.request-a",
+          "Idempotency-Key": "request-a",
+          "Expected-Schema-Hash": "a".repeat(64),
+        },
+        body: "{}",
+      },
+    })
+    const business = trustedFetch.mock.calls.find(([target]) => String(target).includes("/praxis/management/organization-units/orgunit-1"))
+    const headers = new Headers(business?.[1]?.headers)
+    expect(headers.get("Builder-Task-ID")).toBe("organization-unit-update.request-a")
+    expect(headers.get("Expected-Schema-Hash")).toBe("a".repeat(64))
+    expect(headers.get("Authorization")).toBe(`Bearer ${targetToken("praxis-identity")}`)
+  })
+
   it("routes Control through its target session and refreshes at most once after a 401", async () => {
     const trustedFetch = targetFlow("praxis-control", true)
     vi.stubGlobal("crypto", webcrypto)

@@ -31,17 +31,6 @@ const formatDate = (value: unknown) => {
 }
 
 const sourceDescriptors: Record<string, Descriptor> = {
-  organizations: {
-    eyebrow: "组织与权限",
-    title: "组织管理",
-    description: "组织树和范围策略直接来自 Identity；Console 不保存第二份组织表。",
-    sourceOwner: "praxis-identity",
-    load: () => projectClient.organizations(),
-    columns: [
-      { key: "name", label: "组织" }, { key: "code", label: "代码", mono: true },
-      { key: "node_type", label: "类型" }, { key: "path", label: "层级路径", mono: true }, { key: "status", label: "状态" },
-    ],
-  },
   members: {
     eyebrow: "组织与权限",
     title: "用户管理",

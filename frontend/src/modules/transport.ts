@@ -28,7 +28,9 @@ const nativeGetRandomValues = globalThis.crypto?.getRandomValues?.bind(globalThi
 const nativeDigest = globalThis.crypto?.subtle?.digest?.bind(globalThis.crypto.subtle)
 const allowedModuleHeaders = new Set([
   "accept",
+  "builder-task-id",
   "content-type",
+  "expected-schema-hash",
   "idempotency-key",
   "if-match",
   "x-operation-confirmation",
